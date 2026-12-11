@@ -1,4 +1,6 @@
+import type { DatabaseSync } from "node:sqlite";
 import { Hono } from "hono";
+import { listPatients } from "../db.ts";
 
 export const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 
@@ -28,31 +30,31 @@ export function filterPatientsBySeverity(
   return patients.filter((patient) => patient.severity === severity);
 }
 
-// Phase 1에는 DB가 없으므로 빈 목록을 반환한다.
-// Phase 3에서 이 배열을 node:sqlite 조회 결과로 교체한다.
-const patients: Patient[] = [];
+export function createPatientsRoute(db: DatabaseSync): Hono {
+  const patientsRoute = new Hono();
 
-export const patientsRoute = new Hono();
+  patientsRoute.get("/", (c) => {
+    const requestedSeverity = c.req.query("severity");
+    const severity = requestedSeverity === "" ? undefined : requestedSeverity;
 
-patientsRoute.get("/", (c) => {
-  const requestedSeverity = c.req.query("severity");
-  const severity = requestedSeverity === "" ? undefined : requestedSeverity;
-
-  if (severity !== undefined && !isPatientSeverity(severity)) {
-    return c.json(
-      {
-        success: false,
-        error: {
-          code: "INVALID_SEVERITY",
-          message: `severity must be one of: ${SEVERITIES.join(", ")}`,
+    if (severity !== undefined && !isPatientSeverity(severity)) {
+      return c.json(
+        {
+          success: false,
+          error: {
+            code: "INVALID_SEVERITY",
+            message: `severity must be one of: ${SEVERITIES.join(", ")}`,
+          },
         },
-      },
-      400,
-    );
-  }
+        400,
+      );
+    }
 
-  return c.json({
-    success: true,
-    data: { patients: filterPatientsBySeverity(patients, severity) },
+    return c.json({
+      success: true,
+      data: { patients: filterPatientsBySeverity(listPatients(db), severity) },
+    });
   });
-});
+
+  return patientsRoute;
+}

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { app } from "./app.ts";
+import { createApp } from "./app.ts";
+import { initDatabase, insertPatient } from "./db.ts";
 import { filterPatientsBySeverity, type Patient } from "./routes/patients.ts";
+
+const db = initDatabase(":memory:");
+const app = createApp(db);
 
 const patients: Patient[] = [
   {
@@ -157,5 +161,43 @@ describe("없는 경로 (404)", () => {
     expect(res.status).toBe(404);
     expect(res.headers.get("content-type")).toContain("text/html");
     await expect(res.text()).resolves.toContain("페이지를 찾을 수 없습니다.");
+  });
+});
+
+describe("GET /api/patients with DB rows", () => {
+  it("returns inserted patients and applies the severity filter", async () => {
+    const id = insertPatient(db, {
+      name: "critical-agent",
+      model: "model-a",
+      symptom: "hallucination",
+      severity: "critical",
+      createdAt: "2026-01-01T00:00:00.000Z",
+    });
+    insertPatient(db, {
+      name: "low-agent",
+      model: "model-c",
+      symptom: "memory-loss",
+      severity: "low",
+      createdAt: "2026-01-03T00:00:00.000Z",
+    });
+
+    const all = await app.request("/api/patients");
+    expect(all.status).toBe(200);
+    const allBody = (await all.json()) as {
+      data: { patients: { id: number; name: string }[] };
+    };
+    expect(allBody.data.patients.map((patient) => patient.id)).toEqual([
+      id,
+      id + 1,
+    ]);
+
+    const filtered = await app.request("/api/patients?severity=critical");
+    expect(filtered.status).toBe(200);
+    const filteredBody = (await filtered.json()) as {
+      data: { patients: { name: string; severity: string }[] };
+    };
+    expect(filteredBody.data.patients).toEqual([
+      expect.objectContaining({ name: "critical-agent", severity: "critical" }),
+    ]);
   });
 });

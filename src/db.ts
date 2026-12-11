@@ -1,0 +1,77 @@
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import type { Patient, PatientSeverity } from "./routes/patients.ts";
+
+export const DEFAULT_DB_PATH = "data/clinic.db";
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS patients (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  model TEXT NOT NULL,
+  symptom TEXT NOT NULL,
+  severity TEXT NOT NULL CHECK (severity IN ('critical', 'high', 'medium', 'low')),
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS prescriptions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  patient_id INTEGER NOT NULL REFERENCES patients(id),
+  content TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+`;
+
+export function initDatabase(path: string = DEFAULT_DB_PATH): DatabaseSync {
+  if (path !== ":memory:") {
+    mkdirSync(dirname(path), { recursive: true });
+  }
+
+  const db = new DatabaseSync(path);
+  db.exec(SCHEMA);
+  return db;
+}
+
+export type NewPatient = Omit<Patient, "id">;
+
+export function insertPatient(db: DatabaseSync, patient: NewPatient): number {
+  const result = db
+    .prepare(
+      "INSERT INTO patients (name, model, symptom, severity, created_at) VALUES (?, ?, ?, ?, ?)",
+    )
+    .run(
+      patient.name,
+      patient.model,
+      patient.symptom,
+      patient.severity,
+      patient.createdAt,
+    );
+
+  return Number(result.lastInsertRowid);
+}
+
+type PatientRow = {
+  id: number;
+  name: string;
+  model: string;
+  symptom: string;
+  severity: PatientSeverity;
+  created_at: string;
+};
+
+export function listPatients(db: DatabaseSync): Patient[] {
+  const rows = db
+    .prepare(
+      "SELECT id, name, model, symptom, severity, created_at FROM patients ORDER BY id ASC",
+    )
+    .all() as unknown as PatientRow[];
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    model: row.model,
+    symptom: row.symptom,
+    severity: row.severity,
+    createdAt: row.created_at,
+  }));
+}
