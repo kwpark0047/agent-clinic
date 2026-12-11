@@ -1,5 +1,33 @@
 import { describe, expect, it } from "vitest";
 import { app } from "./app.ts";
+import { filterPatientsBySeverity, type Patient } from "./routes/patients.ts";
+
+const patients: Patient[] = [
+  {
+    id: 1,
+    name: "critical-agent",
+    model: "model-a",
+    symptom: "hallucination",
+    severity: "critical",
+    createdAt: "2026-01-01T00:00:00.000Z",
+  },
+  {
+    id: 2,
+    name: "medium-agent",
+    model: "model-b",
+    symptom: "context-rot",
+    severity: "medium",
+    createdAt: "2026-01-02T00:00:00.000Z",
+  },
+  {
+    id: 3,
+    name: "low-agent",
+    model: "model-c",
+    symptom: "memory-loss",
+    severity: "low",
+    createdAt: "2026-01-03T00:00:00.000Z",
+  },
+];
 
 describe("GET /api/patients", () => {
   it("returns the empty patient list contract", async () => {
@@ -11,6 +39,64 @@ describe("GET /api/patients", () => {
       success: true,
       data: { patients: [] },
     });
+  });
+});
+
+describe("GET /api/patients severity filter", () => {
+  it("accepts a valid severity", async () => {
+    const res = await app.request("/api/patients?severity=critical");
+
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toEqual({
+      success: true,
+      data: { patients: [] },
+    });
+  });
+
+  it("treats an empty severity as omitted", async () => {
+    const res = await app.request("/api/patients?severity=");
+
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toEqual({
+      success: true,
+      data: { patients: [] },
+    });
+  });
+
+  it.each(["unknown", "Critical"])(
+    "rejects invalid severity %s",
+    async (severity) => {
+      const res = await app.request(
+        `/api/patients?severity=${encodeURIComponent(severity)}`,
+      );
+
+      expect(res.status).toBe(400);
+      expect(res.headers.get("content-type")).toContain("application/json");
+      await expect(res.json()).resolves.toEqual({
+        success: false,
+        error: {
+          code: "INVALID_SEVERITY",
+          message: "severity must be one of: critical, high, medium, low",
+        },
+      });
+    },
+  );
+});
+
+describe("filterPatientsBySeverity", () => {
+  it("returns all patients when severity is omitted", () => {
+    expect(filterPatientsBySeverity(patients, undefined)).toEqual(patients);
+  });
+
+  it("returns only patients matching the requested severity", () => {
+    expect(filterPatientsBySeverity(patients, "critical")).toEqual([
+      patients[0],
+    ]);
+    expect(filterPatientsBySeverity(patients, "low")).toEqual([patients[2]]);
+  });
+
+  it("returns an empty array when no patient matches", () => {
+    expect(filterPatientsBySeverity(patients, "high")).toEqual([]);
   });
 });
 

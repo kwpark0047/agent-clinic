@@ -123,18 +123,18 @@ curl -s http://localhost:3000/api/patients
 
 ## Step 9. 심각도 필터 API 확장 (추가 요구사항)
 
-- [ ] `src/routes/patients.ts`에 `SEVERITIES` 상수와 `PatientSeverity` 타입 추가
+- [x] `src/routes/patients.ts`에 `SEVERITIES` 상수와 `PatientSeverity` 타입 추가
   - `const SEVERITIES = ["critical", "high", "medium", "low"] as const`
   - `type PatientSeverity = (typeof SEVERITIES)[number]`
   - `Patient` 타입에 `severity: PatientSeverity` 필드 추가
-- [ ] `patientsRoute.get("/")` 핸들러에서 `c.req.query("severity")` 처리
+- [x] `patientsRoute.get("/")` 핸들러에서 `c.req.query("severity")` 처리
   - 생략 또는 빈 문자열 → 전체 목록
   - 허용 값 → `patient.severity === severity`인 환자만 반환
   - 허용하지 않는 값 → 400
     `{ success:false, error:{ code:"INVALID_SEVERITY", message:"..." } }`
-- [ ] 필터 로직을 순수 함수 `filterPatientsBySeverity(patients, severity)`로 분리
+- [x] 필터 로직을 순수 함수 `filterPatientsBySeverity(patients, severity)`로 분리
   - Phase 1의 빈 배열뿐 아니라 fixture로도 검증할 수 있게 한다.
-- [ ] Vitest 테스트 추가 (`src/routes/patients.test.ts` 또는 `src/app.test.ts`)
+- [x] Vitest 테스트 추가 (`src/routes/patients.test.ts` 또는 `src/app.test.ts`)
   - severity 생략/빈 값 → 전체 fixture
   - `critical`/`low` → 일치하는 환자만
   - 일치 없음 → 빈 배열
@@ -178,8 +178,8 @@ Step 2(의존성)와 Step 3(Pico 자산)은 서로 독립적이지만, Step 4가
 - [x] Step 6. 환자 목록 API
 - [x] Step 7. README와 로드맵 갱신
 - [x] Step 8. 최종 수동 검증 — A~F 전체 통과, 커밋 완료.
-- [ ] Step 9. 심각도 필터 API 확장 — 명세 확정, 구현 대기
+- [x] Step 9. 심각도 필터 API 확장 — 구현·검증 완료
 
 검증 결과는 [validation.md](validation.md)의 `실행 결과` 표와 대조했다.
-브라우저 확인(D1~D4)과 Vitest 단위 테스트(F1~F3)까지 완료했다. 추가 요구사항인
-Step 9(C5~C8, F4)가 남아 있으므로 Phase 1 완료 선언은 Step 9 완료 후로 보류한다.
+브라우저 확인(D1~D4)과 Vitest 단위 테스트(F1~F4)까지 완료했고, Step 9의
+심각도 필터(C5~C8)도 통과해 Phase 1 완료 조건을 충족한다.

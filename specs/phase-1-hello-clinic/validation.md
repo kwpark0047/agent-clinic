@@ -100,7 +100,7 @@
   ```
   기대: C2와 동일한 JSON.
 
-- [ ] **C5. 유효한 심각도 필터**
+- [x] **C5. 유효한 심각도 필터**
   ```sh
   curl -s -o /dev/null -w "%{http_code} %{content_type}\n" \
     "http://localhost:3000/api/patients?severity=critical"
@@ -109,13 +109,13 @@
   기대: `200 application/json`,
   `{"success":true,"data":{"patients":[]}}`. (Phase 1은 데이터가 없어 빈 배열)
 
-- [ ] **C6. 심각도 생략·빈 값**
+- [x] **C6. 심각도 생략·빈 값**
   ```sh
   curl -s "http://localhost:3000/api/patients?severity="
   ```
   기대: C2와 동일한 전체 목록 응답. 빈 값은 생략으로 간주한다.
 
-- [ ] **C7. 허용하지 않는 심각도**
+- [x] **C7. 허용하지 않는 심각도**
   ```sh
   curl -s -o /dev/null -w "%{http_code} %{content_type}\n" \
     "http://localhost:3000/api/patients?severity=unknown"
@@ -124,7 +124,7 @@
   기대: `400 application/json`, `success:false`,
   `error.code: "INVALID_SEVERITY"`.
 
-- [ ] **C8. 대소문자 구분**
+- [x] **C8. 대소문자 구분**
   ```sh
   curl -s -o /dev/null -w "%{http_code}\n" \
     "http://localhost:3000/api/patients?severity=Critical"
@@ -165,7 +165,7 @@
   `GET /`와 `GET /pico.min.css`의 상태 코드, Content-Type, 핵심 문구와
   `/pico.min.css` 로컬 참조를 검증하는 테스트가 존재한다.
 
-- [ ] **F4. 심각도 필터 단위 테스트**
+- [x] **F4. 심각도 필터 단위 테스트**
   severity가 다른 환자 fixture를 사용해 다음을 검증한다.
   - `critical` 필터는 critical 환자만 반환
   - `low` 필터는 low 환자만 반환
@@ -195,7 +195,8 @@ A~F의 필수 항목이 모두 체크되고, `typecheck` 에러 0건과
 ## 실행 결과 (2026-12-11)
 
 실행 환경: Node.js v26.15.0, Linux. 포트 3000은 다른 프로젝트의 개발 서버가
-사용 중이어서 `PORT=4321`로 검증했다. (애플리케이션 코드 변경 없음)
+사용 중이어서 A~C는 `PORT=4321`, 심각도 필터 C5~C8은 `PORT=3400`에서 검증했다.
+(애플리케이션 코드 변경 없음)
 
 | 항목 | 결과 | 근거 |
 | --- | --- | --- |
@@ -213,19 +214,22 @@ A~F의 필수 항목이 모두 체크되고, `typecheck` 에러 0건과
 | C2 | 통과 | `{"success":true,"data":{"patients":[]}}`와 정확히 일치 |
 | C3 | 통과 | jq 미설치로 `node` JSON 파서로 동일 조건 검증 → `true`, exit 0 |
 | C4 | 통과 | 서버 재기동 후 C2와 동일한 JSON |
+| C5 | 통과 | `200 application/json`, `{"success":true,"data":{"patients":[]}}` |
+| C6 | 통과 | `200 application/json`, 빈 값은 전체 목록으로 처리 |
+| C7 | 통과 | `400 application/json`, `INVALID_SEVERITY` |
+| C8 | 통과 | `400 application/json`, `Critical`도 허용하지 않음 |
 | D1~D4 | 통과 | 사용자 브라우저 확인 완료 (Chrome 환경) |
 | E1 | 통과 | README의 요구 사항·설치·실행·확인 URL 확인 |
 | E2 | 통과 | roadmap Phase 0/1 체크 및 Phase 1 검증 메모 반영 |
 | E3 | 통과 | `feat: implement phase 1 hello clinic` Conventional Commit |
 | E4 | 통과 | 변경 파일은 Phase 1 구현·문서 범위에 한정 |
-| F1 | 통과 | `npm test` → 1 file, 3 tests passed, exit 0 |
+| F1 | 통과 | `npm test` → 1 file, 10 tests passed, exit 0 |
 | F2 | 통과 | `GET /api/patients` 상태·Content-Type·본문 계약 테스트 |
 | F3 | 통과 | 홈 화면과 `/pico.min.css` 로컬 자산 테스트 |
+| F4 | 통과 | fixture 필터 3건 + 라우트 심각도 테스트 |
 
 ### 추가 요구사항 (심각도 필터)
 
-C5~C8과 F4는 Step 9 구현 후 실행한다. 현재는 requirements/plan/validation 명세만
-확정된 상태이며, 위 A~F 결과는 추가 요구사항 반영 전의 기록이다.
+C5~C8과 F4를 Step 9 구현 후 실행해 모두 통과했다.
 
-기존 A~F는 통과했지만, 추가된 C5~C8·F4가 남아 있어 Phase 1 완료 선언은 Step 9
-이후로 보류한다.
+A~F의 필수 항목이 모두 통과해 Phase 1 완료 조건을 충족한다.
