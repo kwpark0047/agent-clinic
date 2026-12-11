@@ -8,20 +8,46 @@ import {
 } from "./auth.ts";
 import { createPatientsRoute } from "./routes/patients.ts";
 import { createPagesRoute } from "./routes/pages.ts";
-import { listPatients } from "./db.ts";
+import { getUserById, listPatients } from "./db.ts";
 import { homePage } from "./views/home.ts";
+import type { LayoutUser } from "./views/layout.ts";
 import { notFoundPage } from "./views/not-found.ts";
 import { serverErrorPage } from "./views/server-error.ts";
+
+/** 세션 쿠키의 userId로 DB 사용자를 찾아 헤더 표시 정보를 만든다. 없으면 undefined다. */
+export function layoutUserOf(
+  db: DatabaseSync,
+  cookieHeader: string | undefined,
+  auth: AuthConfig,
+): LayoutUser | undefined {
+  if (!authEnabled(auth)) {
+    return undefined;
+  }
+  const session = currentSessionUser(cookieHeader, auth);
+  if (session?.userId === undefined) {
+    return undefined;
+  }
+  const account = getUserById(db, session.userId);
+  if (account === undefined) {
+    return undefined;
+  }
+  return {
+    email: account.email,
+    ...(account.name !== null ? { name: account.name } : {}),
+    ...(account.picture !== null ? { picture: account.picture } : {}),
+  };
+}
 
 export function createApp(db: DatabaseSync, auth: AuthConfig = {}): Hono {
   const app = new Hono();
   const enabled = authEnabled(auth);
 
-  const userEmailOf = (c: Context): string | undefined =>
-    currentSessionUser(c.req.header("cookie"), auth)?.email;
+  const userOf = (c: Context): LayoutUser | undefined =>
+    layoutUserOf(db, c.req.header("cookie"), auth);
 
   // 로그인이 활성화된 경우에만 전체 경로를 보호한다.
   // 로그인 관련 경로와 정적 CSS는 통과시킨다.
+  // 세션만으로는 부족하고 DB에 실제로 존재하는 사용자여야 통과한다 (탈퇴 즉시 무효).
   app.use("*", async (c, next) => {
     if (!enabled) {
       return next();
@@ -35,7 +61,11 @@ export function createApp(db: DatabaseSync, auth: AuthConfig = {}): Hono {
     ) {
       return next();
     }
-    if (currentSessionUser(c.req.header("cookie"), auth) !== undefined) {
+    const session = currentSessionUser(c.req.header("cookie"), auth);
+    if (
+      session?.userId !== undefined &&
+      getUserById(db, session.userId) !== undefined
+    ) {
       return next();
     }
     if (path.startsWith("/api/")) {
@@ -52,16 +82,16 @@ export function createApp(db: DatabaseSync, auth: AuthConfig = {}): Hono {
 
   app.use("/*", serveStatic({ root: "./public" }));
 
-  app.get("/", (c) => c.html(homePage(listPatients(db), userEmailOf(c))));
+  app.get("/", (c) => c.html(homePage(listPatients(db), userOf(c))));
 
   app.route("/", createPagesRoute(db, auth));
   app.route("/api/patients", createPatientsRoute(db));
 
-  app.notFound((c) => c.html(notFoundPage(userEmailOf(c)), 404));
+  app.notFound((c) => c.html(notFoundPage(userOf(c)), 404));
 
   app.onError((err, c) => {
     console.error(err);
-    return c.html(serverErrorPage(userEmailOf(c)), 500);
+    return c.html(serverErrorPage(userOf(c)), 500);
   });
 
   return app;

@@ -2,13 +2,13 @@ import type { Prescription } from "../db.ts";
 import { SEVERITY_LABELS, type Patient } from "../routes/patients.ts";
 import { getSymptom } from "../symptoms.ts";
 import { escapeHtml } from "./escape.ts";
-import { layout } from "./layout.ts";
+import { layout, type LayoutUser } from "./layout.ts";
 
 export type PatientDetailOptions = {
   prescriptions?: readonly Prescription[];
   error?: string;
   content?: string;
-  userEmail?: string;
+  user?: LayoutUser;
 };
 
 export function patientDetailPage(
@@ -73,6 +73,6 @@ ${historyHtml}
   return layout({
     title: `${escapeHtml(patient.name)} | Agent Clinic`,
     body,
-    userEmail: options.userEmail,
+    user: options.user,
   });
 }

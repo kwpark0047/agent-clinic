@@ -119,3 +119,10 @@ body > header {
   padding: 0.15rem 0.6rem;
   font-size: 0.9em;
 }
+
+.nav-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  vertical-align: middle;
+}

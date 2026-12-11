@@ -10,16 +10,21 @@ import {
   type AuthConfig,
 } from "../auth.ts";
 import {
+  deleteUserById,
+  getUserById,
   getPatientById,
   insertPatient,
   insertPrescription,
   listPrescriptions,
+  upsertUserByGoogleProfile,
 } from "../db.ts";
 import { isSymptomId } from "../symptoms.ts";
+import { accountPage } from "../views/account.ts";
 import { notFoundPage } from "../views/not-found.ts";
 import { intakeFormPage, type IntakeFormValues } from "../views/patient-form.ts";
 import { loginPage } from "../views/login.ts";
 import { patientDetailPage } from "../views/patient-detail.ts";
+import type { LayoutUser } from "../views/layout.ts";
 import { isPatientSeverity } from "./patients.ts";
 
 function textField(body: Record<string, string | File>, name: string): string {
@@ -54,14 +59,30 @@ export function validateIntakeForm(values: IntakeFormValues): string | undefined
 export function createPagesRoute(db: DatabaseSync, auth: AuthConfig = {}): Hono {
   const pagesRoute = new Hono();
 
-  const userEmailOf = (c: Context): string | undefined =>
-    currentSessionUser(c.req.header("cookie"), auth)?.email;
+  const userOf = (c: Context): LayoutUser | undefined => {
+    if (!authEnabled(auth)) {
+      return undefined;
+    }
+    const session = currentSessionUser(c.req.header("cookie"), auth);
+    if (session?.userId === undefined) {
+      return undefined;
+    }
+    const account = getUserById(db, session.userId);
+    if (account === undefined) {
+      return undefined;
+    }
+    return {
+      email: account.email,
+      ...(account.name !== null ? { name: account.name } : {}),
+      ...(account.picture !== null ? { picture: account.picture } : {}),
+    };
+  };
 
   pagesRoute.get("/login", (c) => {
     if (!authEnabled(auth)) {
-      return c.html(loginPage(undefined, userEmailOf(c)), 503);
+      return c.html(loginPage(undefined, userOf(c)), 503);
     }
-    return c.html(loginPage(auth.googleClientId, userEmailOf(c)));
+    return c.html(loginPage(auth.googleClientId, userOf(c)));
   });
 
   pagesRoute.post("/auth/google", async (c) => {
@@ -115,8 +136,22 @@ export function createPagesRoute(db: DatabaseSync, auth: AuthConfig = {}): Hono 
       );
     }
 
-    c.header("Set-Cookie", sessionCookieHeader(createSessionToken(user, auth.sessionSecret)));
-    return c.json({ success: true, data: { email: user.email } });
+    const { user: dbUser, isNewUser } = upsertUserByGoogleProfile(
+      db,
+      user,
+      new Date().toISOString(),
+    );
+
+    c.header(
+      "Set-Cookie",
+      sessionCookieHeader(
+        createSessionToken(user, auth.sessionSecret, undefined, dbUser.id),
+      ),
+    );
+    return c.json({
+      success: true,
+      data: { email: user.email, userId: dbUser.id, isNewUser },
+    });
   });
 
   pagesRoute.post("/auth/logout", (c) => {
@@ -124,7 +159,32 @@ export function createPagesRoute(db: DatabaseSync, auth: AuthConfig = {}): Hono 
     return c.redirect("/login", 302);
   });
 
-  pagesRoute.get("/patients/new", (c) => c.html(intakeFormPage({ userEmail: userEmailOf(c) })));
+  pagesRoute.get("/account", (c) => {
+    if (!authEnabled(auth)) {
+      return c.html(loginPage(undefined, userOf(c)), 503);
+    }
+    const session = currentSessionUser(c.req.header("cookie"), auth);
+    const account =
+      session?.userId === undefined ? undefined : getUserById(db, session.userId);
+    if (account === undefined) {
+      return c.redirect("/login", 302);
+    }
+    return c.html(accountPage(account, userOf(c)));
+  });
+
+  pagesRoute.post("/account/delete", (c) => {
+    if (!authEnabled(auth)) {
+      return c.html(loginPage(undefined, userOf(c)), 503);
+    }
+    const session = currentSessionUser(c.req.header("cookie"), auth);
+    if (session?.userId !== undefined) {
+      deleteUserById(db, session.userId);
+    }
+    c.header("Set-Cookie", clearSessionCookieHeader());
+    return c.redirect("/login", 302);
+  });
+
+  pagesRoute.get("/patients/new", (c) => c.html(intakeFormPage({ user: userOf(c) })));
 
   pagesRoute.post("/patients", async (c) => {
     const body = await c.req.parseBody();
@@ -137,11 +197,11 @@ export function createPagesRoute(db: DatabaseSync, auth: AuthConfig = {}): Hono 
 
     const error = validateIntakeForm(values);
     if (error !== undefined) {
-      return c.html(intakeFormPage({ error, values, userEmail: userEmailOf(c) }), 400);
+      return c.html(intakeFormPage({ error, values, user: userOf(c) }), 400);
     }
 
     if (!isSymptomId(values.symptom) || !isPatientSeverity(values.severity)) {
-      return c.html(intakeFormPage({ error: "입력값을 확인해 주세요.", values, userEmail: userEmailOf(c) }), 400);
+      return c.html(intakeFormPage({ error: "입력값을 확인해 주세요.", values, user: userOf(c) }), 400);
     }
 
     const id = insertPatient(db, {
@@ -158,18 +218,18 @@ export function createPagesRoute(db: DatabaseSync, auth: AuthConfig = {}): Hono 
   pagesRoute.get("/patients/:id", (c) => {
     const id = parsePatientId(c.req.param("id"));
     if (id === undefined) {
-      return c.html(notFoundPage(userEmailOf(c)), 404);
+      return c.html(notFoundPage(userOf(c)), 404);
     }
 
     const patient = getPatientById(db, id);
     if (patient === undefined) {
-      return c.html(notFoundPage(userEmailOf(c)), 404);
+      return c.html(notFoundPage(userOf(c)), 404);
     }
 
     return c.html(
       patientDetailPage(patient, {
         prescriptions: listPrescriptions(db, id),
-        userEmail: userEmailOf(c),
+        user: userOf(c),
       }),
     );
   });
@@ -177,12 +237,12 @@ export function createPagesRoute(db: DatabaseSync, auth: AuthConfig = {}): Hono 
   pagesRoute.post("/patients/:id/prescriptions", async (c) => {
     const id = parsePatientId(c.req.param("id"));
     if (id === undefined) {
-      return c.html(notFoundPage(userEmailOf(c)), 404);
+      return c.html(notFoundPage(userOf(c)), 404);
     }
 
     const patient = getPatientById(db, id);
     if (patient === undefined) {
-      return c.html(notFoundPage(userEmailOf(c)), 404);
+      return c.html(notFoundPage(userOf(c)), 404);
     }
 
     const body = await c.req.parseBody();
@@ -194,7 +254,7 @@ export function createPagesRoute(db: DatabaseSync, auth: AuthConfig = {}): Hono 
           prescriptions: listPrescriptions(db, id),
           error: "처방 내용을 입력해 주세요.",
           content,
-          userEmail: userEmailOf(c),
+          user: userOf(c),
         }),
         400,
       );

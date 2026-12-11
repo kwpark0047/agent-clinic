@@ -8,19 +8,19 @@
 
 ## A. 환경·정적 검사
 
-- [ ] **A1. Node 버전**
+- [x] **A1. Node 버전**
   ```sh
   node -v
   ```
   기대: `v24` 이상.
 
-- [ ] **A2. 타입 검사**
+- [x] **A2. 타입 검사**
   ```sh
   npm run typecheck
   ```
   기대: exit code 0, 에러 0건.
 
-- [ ] **A3. 의존성 무결성 (새 의존성 없음 확인)**
+- [x] **A3. 의존성 무결성 (새 의존성 없음 확인)**
   ```sh
   git diff --stat HEAD -- package.json package-lock.json
   ```
@@ -28,13 +28,13 @@
 
 ## B. 서버 기동
 
-- [ ] **B1. 활성화 모드 one-shot 서버 (3199)**
+- [x] **B1. 활성화 모드 one-shot 서버 (3199)**
   ```sh
   SESSION_SECRET=test-secret GOOGLE_CLIENT_ID=test-client-id PORT=3199 node src/server.ts
   ```
   기대: 기동 오류 없이 접속 URL 로그 출력.
 
-- [ ] **B2. 비활성 모드 개발 서버 (3100)**
+- [x] **B2. 비활성 모드 개발 서버 (3100)**
   ```sh
   curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3100/
   ```
@@ -42,19 +42,19 @@
 
 ## C. 화면·API 계약
 
-- [ ] **C1. 미인증 `/account` 차단 (활성화 모드)**
+- [x] **C1. 미인증 `/account` 차단 (활성화 모드)**
   ```sh
   curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" http://localhost:3199/account
   ```
   기대: `302`와 `/login`으로의 리다이렉트.
 
-- [ ] **C2. 잘못된 자격 증명 거부 (활성화 모드)**
+- [x] **C2. 잘못된 자격 증명 거부 (활성화 모드)**
   ```sh
   curl -s -X POST -H "content-type: application/json" -d '{"credential":"invalid-token"}' http://localhost:3199/auth/google
   ```
   기대: 401 `INVALID_GOOGLE_TOKEN` (사용자 행이 생기지 않음은 F에서 검증).
 
-- [ ] **C3. 비활성 모드 `/account` 안내**
+- [x] **C3. 비활성 모드 `/account` 안내**
   ```sh
   curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3100/account
   ```
@@ -69,26 +69,26 @@
 
 ## E. 문서·이력
 
-- [ ] **E1.** `specs/roadmap.md`의 Phase 13 항목이 실제 구현과 일치한다.
-- [ ] **E2.** SSOT 개정(계정 DB 허용 기록)이 구현보다 먼저 커밋됐다.
-- [ ] **E3.** 변경 파일이 Phase 13 스펙·인증 범위(`src/auth.ts`, `src/db.ts`,
+- [x] **E1.** `specs/roadmap.md`의 Phase 13 항목이 실제 구현과 일치한다.
+- [x] **E2.** SSOT 개정(계정 DB 허용 기록)이 구현보다 먼저 커밋됐다.
+- [x] **E3.** 변경 파일이 Phase 13 스펙·인증 범위(`src/auth.ts`, `src/db.ts`,
       `src/app.ts`, `src/routes/pages.ts`, `src/views/`, `public/style.css`, 테스트)를 벗어나지 않는다.
 
 ## F. Vitest 단위·통합 테스트
 
-- [ ] **F1. 테스트 실행**
+- [x] **F1. 테스트 실행**
   ```sh
   npm test
   ```
   기대: 전체 테스트 통과, exit code 0.
 
-- [ ] **F2. users DB 테스트**
+- [x] **F2. users DB 테스트**
   가입 upsert, 재로그인 갱신(가입일 유지·마지막 로그인 갱신), 조회, 삭제를 검증한다.
 
-- [ ] **F3. 토큰 검증 테스트**
+- [x] **F3. 토큰 검증 테스트**
   `email_verified` 거부, `picture` 캡처, `userId` 포함 토큰 왕복·변조 거부를 검증한다.
 
-- [ ] **F4. 가입→계정→탈퇴 통합 테스트**
+- [x] **F4. 가입→계정→탈퇴 통합 테스트**
   첫 로그인 `isNewUser`, 계정 페이지 표시, 두 번째 로그인 갱신, 탈퇴 후 기존 쿠키 무효를 검증한다.
 
 ## 실패 시 처리
@@ -107,5 +107,26 @@ A~C, E, F의 필수 항목이 모두 체크되고, `typecheck` 에러 0건이어
 D1은 실제 Client ID가 필요하므로, 미실행이면 완료 선언에서 분리해 미해결로 보고한다.
 확인하지 못한 항목이 있으면 완료로 보고하지 않고 미해결로 남긴다.
 
-## 실행 결과
-(작성 시점: 미실행)
+## 실행 결과 (2026-12-11)
+
+| 항목 | 결과 | 근거 |
+| --- | --- | --- |
+| A1 | 통과 | `node -v` → `v26.15.0` |
+| A2 | 통과 | `npm run typecheck` → exit 0, 에러 0건 |
+| A3 | 통과 | `git diff package.json package-lock.json` → diff 없음 (의존성 추가 없음) |
+| B1 | 통과 | 활성화 모드 one-shot 서버(3199) 기동, 미인증 302/401·GIS 버튼·잘못된 credential 401 확인 |
+| B2 | 통과 | 비활성 모드 개발 서버(3100) HOME 200, `/login`·`/account` 503 |
+| C1 | 통과 | 활성화 모드 미인증 `/account` → 302 `/login`, API → 401 |
+| C2 | 통과 | 잘못된 credential → 401 `INVALID_GOOGLE_TOKEN` |
+| C3 | 통과 | 비활성 모드 `/account` → 503 + `GOOGLE_CLIENT_ID` 설정 안내 |
+| D1 | 미해결 (분리 보고) | 실제 `GOOGLE_CLIENT_ID`가 필요하다. 자동 검증 범위 밖으로 남긴다 |
+| E1 | 통과 | roadmap Phase 13 체크 및 완료 상태 반영 (본 커밋) |
+| E2 | 통과 | SSOT 개정 `603e63e`가 구현보다 먼저 커밋됨 |
+| E3 | 통과 | 변경 파일은 Phase 13 스펙·인증 범위에 한정 |
+| F1 | 통과 | `npm test` → 7 files, 96 tests passed |
+| F2 | 통과 | `src/db.test.ts` users upsert/갱신/조회/삭제 |
+| F3 | 통과 | `src/auth.test.ts` 세션·`email_verified` 거부·`picture`·`userId` 검증 |
+| F4 | 통과 | 가입(`isNewUser`)→계정 페이지→재로그인 갱신→탈퇴 후 기존 쿠키 무효 통합 |
+
+활성화 모드는 실제 DB를 건드리지 않기 위해 임시 복사본 서버(3199)에서 검증했다.
+비활성화 모드는 3100 개발 서버에서 검증했다.

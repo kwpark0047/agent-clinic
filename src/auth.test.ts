@@ -8,7 +8,7 @@ import {
   type AuthConfig,
   type SessionUser,
 } from "./auth.ts";
-import { initDatabase } from "./db.ts";
+import { getUserById, initDatabase } from "./db.ts";
 
 const SECRET = "test-session-secret";
 const CLIENT_ID = "test-client-id";
@@ -17,6 +17,7 @@ const USER: SessionUser = {
   email: "user@example.com",
   name: "테스터",
 };
+const PICTURE = "https://example.com/avatar.jpg";
 
 function tokenInfoFetch(payload: unknown, ok = true): typeof fetch {
   return (async () =>
@@ -33,7 +34,9 @@ function validTokenInfo(): Record<string, unknown> {
     exp: Math.floor(Date.now() / 1000) + 600,
     sub: USER.sub,
     email: USER.email,
+    email_verified: "true",
     name: USER.name,
+    picture: PICTURE,
   };
 }
 
@@ -98,7 +101,10 @@ describe("verifyGoogleIdToken", () => {
   });
 
   it("accepts a valid tokeninfo response", async () => {
-    await expect(verifyGoogleIdToken("token", auth())).resolves.toEqual(USER);
+    await expect(verifyGoogleIdToken("token", auth())).resolves.toEqual({
+      ...USER,
+      picture: PICTURE,
+    });
   });
 
   it("accepts a tokeninfo response without a name", async () => {
@@ -107,7 +113,7 @@ describe("verifyGoogleIdToken", () => {
       "token",
       auth({ fetchFn: tokenInfoFetch(withoutName) }),
     );
-    expect(result).toEqual({ ...USER, name: USER.email });
+    expect(result).toEqual({ ...USER, name: USER.email, picture: PICTURE });
   });
 
   it.each([
@@ -121,9 +127,20 @@ describe("verifyGoogleIdToken", () => {
     ],
     ["wrong issuer", { ...validTokenInfo(), iss: "https://evil.example.com" }],
     ["missing email", { ...validTokenInfo(), email: "" }],
+    ["unverified email", { ...validTokenInfo(), email_verified: "false" }],
   ])("rejects %s", async (_label, payload) => {
     await expect(
       verifyGoogleIdToken("token", auth({ fetchFn: tokenInfoFetch(payload) })),
+    ).resolves.toBeUndefined();
+  });
+
+  it("rejects when email_verified is missing", async () => {
+    const { email_verified: _verified, ...withoutVerified } = validTokenInfo();
+    await expect(
+      verifyGoogleIdToken(
+        "token",
+        auth({ fetchFn: tokenInfoFetch(withoutVerified) }),
+      ),
     ).resolves.toBeUndefined();
   });
 
@@ -206,7 +223,7 @@ describe("enabled login flow", () => {
     expect(login.status).toBe(200);
     await expect(login.json()).resolves.toEqual({
       success: true,
-      data: { email: USER.email },
+      data: { email: USER.email, userId: 1, isNewUser: true },
     });
 
     const setCookie = login.headers.get("set-cookie") ?? "";
@@ -262,6 +279,147 @@ describe("enabled login flow", () => {
   });
 });
 
+describe("google signup and account", () => {
+  function makeEnabledAppWithDb(fetchFn: typeof fetch) {
+    const db = initDatabase(":memory:");
+    const app = createApp(db, {
+      googleClientId: CLIENT_ID,
+      sessionSecret: SECRET,
+      fetchFn,
+    });
+    return { app, db };
+  }
+
+  async function loginCookie(app: ReturnType<typeof createApp>): Promise<string> {
+    const login = await postGoogle(app, JSON.stringify({ credential: "token" }));
+    expect(login.status).toBe(200);
+    const setCookie = login.headers.get("set-cookie") ?? "";
+    return setCookie.split(";")[0] ?? "";
+  }
+
+  it("registers the user on first login and shows the account page", async () => {
+    const { app, db } = makeEnabledAppWithDb(tokenInfoFetch(validTokenInfo()));
+
+    const login = await postGoogle(app, JSON.stringify({ credential: "token" }));
+    await expect(login.json()).resolves.toEqual({
+      success: true,
+      data: { email: USER.email, userId: 1, isNewUser: true },
+    });
+    expect(getUserById(db, 1)).toMatchObject({
+      googleSub: USER.sub,
+      email: USER.email,
+      name: USER.name,
+      picture: PICTURE,
+    });
+
+    const setCookie = login.headers.get("set-cookie") ?? "";
+    const cookiePair = setCookie.split(";")[0] ?? "";
+
+    const account = await app.request("/account", {
+      headers: { cookie: cookiePair },
+    });
+    expect(account.status).toBe(200);
+    const accountHtml = await account.text();
+    expect(accountHtml).toContain("<title>계정 | Agent Clinic</title>");
+    expect(accountHtml).toContain("계정 정보");
+    expect(accountHtml).toContain(USER.email);
+    expect(accountHtml).toContain(USER.name);
+    expect(accountHtml).toContain("회원 탈퇴");
+    db.close();
+  });
+
+  it("shows name, email and avatar in the header after signup", async () => {
+    const { app, db } = makeEnabledAppWithDb(tokenInfoFetch(validTokenInfo()));
+    const cookiePair = await loginCookie(app);
+
+    const home = await app.request("/", { headers: { cookie: cookiePair } });
+    expect(home.status).toBe(200);
+    const html = await home.text();
+    expect(html).toContain(PICTURE);
+    expect(html).toContain(`${USER.name} (${USER.email})`);
+    expect(html).toContain('<a href="/account">계정</a>');
+    db.close();
+  });
+
+  it("updates profile and last login on re-login without creating a new user", async () => {
+    let payload: Record<string, unknown> = validTokenInfo();
+    const fetchFn = (async () =>
+      new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })) as unknown as typeof fetch;
+    const { app, db } = makeEnabledAppWithDb(fetchFn);
+
+    const first = await postGoogle(app, JSON.stringify({ credential: "token" }));
+    const firstBody = (await first.json()) as {
+      data: { userId: number; isNewUser: boolean };
+    };
+    expect(firstBody.data).toEqual({ email: USER.email, userId: 1, isNewUser: true });
+    const afterFirst = getUserById(db, 1);
+    expect(afterFirst).toBeDefined();
+
+    payload = { ...validTokenInfo(), name: "새 이름" };
+    const second = await postGoogle(app, JSON.stringify({ credential: "token" }));
+    const secondBody = (await second.json()) as {
+      data: { userId: number; isNewUser: boolean };
+    };
+    expect(secondBody.data).toEqual({
+      email: USER.email,
+      userId: 1,
+      isNewUser: false,
+    });
+
+    const afterSecond = getUserById(db, 1);
+    expect(afterSecond?.name).toBe("새 이름");
+    expect(afterSecond?.createdAt).toBe(afterFirst?.createdAt);
+    expect((afterSecond?.lastLoginAt ?? "") >= (afterFirst?.lastLoginAt ?? "")).toBe(
+      true,
+    );
+    db.close();
+  });
+
+  it("deletes the account and immediately invalidates the old cookie", async () => {
+    const { app, db } = makeEnabledAppWithDb(tokenInfoFetch(validTokenInfo()));
+    const cookiePair = await loginCookie(app);
+    expect(getUserById(db, 1)).toBeDefined();
+
+    const deletion = await app.request("/account/delete", {
+      method: "POST",
+      headers: { cookie: cookiePair },
+    });
+    expect(deletion.status).toBe(302);
+    expect(deletion.headers.get("location")).toContain("/login");
+    expect(deletion.headers.get("set-cookie")).toContain("Max-Age=0");
+    expect(getUserById(db, 1)).toBeUndefined();
+
+    const reused = await app.request("/", { headers: { cookie: cookiePair } });
+    expect(reused.status).toBe(302);
+    expect(reused.headers.get("location")).toContain("/login");
+    db.close();
+  });
+
+  it("redirects unauthenticated /account access to /login", async () => {
+    const { app, db } = makeEnabledAppWithDb(tokenInfoFetch(validTokenInfo()));
+
+    const res = await app.request("/account");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toContain("/login");
+    db.close();
+  });
+
+  it("rejects a pre-Phase-13 cookie without userId", async () => {
+    const { app, db } = makeEnabledAppWithDb(tokenInfoFetch(validTokenInfo()));
+    const token = createSessionToken(USER, SECRET);
+
+    const res = await app.request("/", {
+      headers: { cookie: `session=${token}` },
+    });
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toContain("/login");
+    db.close();
+  });
+});
+
 describe("disabled login (local mode)", () => {
   function makeDisabledApp() {
     return createApp(initDatabase(":memory:"), { sessionSecret: SECRET });
@@ -299,5 +457,13 @@ describe("disabled login (local mode)", () => {
     const res = await app.request("/login");
 
     expect(res.status).toBe(503);
+  });
+
+  it("shows a 503 guidance page on /account", async () => {
+    const app = makeDisabledApp();
+    const res = await app.request("/account");
+
+    expect(res.status).toBe(503);
+    await expect(res.text()).resolves.toContain("GOOGLE_CLIENT_ID");
   });
 });

@@ -1,7 +1,7 @@
 import { SEVERITIES, SEVERITY_LABELS } from "../routes/patients.ts";
 import { SYMPTOMS } from "../symptoms.ts";
 import { escapeHtml } from "./escape.ts";
-import { layout } from "./layout.ts";
+import { layout, type LayoutUser } from "./layout.ts";
 
 export type IntakeFormValues = {
   name: string;
@@ -13,10 +13,10 @@ export type IntakeFormValues = {
 type IntakeFormOptions = {
   error?: string;
   values?: IntakeFormValues;
-  userEmail?: string;
+  user?: LayoutUser;
 };
 
-export function intakeFormPage({ error, values, userEmail }: IntakeFormOptions = {}): string {
+export function intakeFormPage({ error, values, user }: IntakeFormOptions = {}): string {
   const symptomOptions = SYMPTOMS.map((symptom) => {
     const selected = values?.symptom === symptom.id ? " selected" : "";
     return `          <option value="${escapeHtml(symptom.id)}"${selected}>${escapeHtml(symptom.name)}</option>`;
@@ -83,5 +83,5 @@ ${severityOptions}
 
       <p><a href="/">목록으로 돌아가기</a></p>`;
 
-  return layout({ title: "환자 접수 | Agent Clinic", body, userEmail });
+  return layout({ title: "환자 접수 | Agent Clinic", body, user });
 }

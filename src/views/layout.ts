@@ -1,16 +1,33 @@
 import { escapeHtml } from "./escape.ts";
 
+/** 헤더에 표시할 로그인 사용자 정보. (name·picture는 없을 수 있다) */
+export type LayoutUser = {
+  email: string;
+  name?: string;
+  picture?: string;
+};
+
 type LayoutOptions = {
   title: string;
   body: string;
-  userEmail?: string;
+  user?: LayoutUser;
 };
 
-export function layout({ title, body, userEmail }: LayoutOptions): string {
+export function layout({ title, body, user }: LayoutOptions): string {
+  const displayName =
+    user === undefined
+      ? ""
+      : user.name !== undefined && user.name !== "" && user.name !== user.email
+        ? `${user.name} (${user.email})`
+        : user.email;
+  const avatarHtml =
+    user?.picture === undefined
+      ? ""
+      : `<img class="nav-avatar" src="${escapeHtml(user.picture)}" alt="" width="24" height="24"> `;
   const authHtml =
-    userEmail === undefined
+    user === undefined
       ? `<li><a href="/login">로그인</a></li>`
-      : `<li><span class="nav-user">${escapeHtml(userEmail)}</span></li><li><form class="logout-form" method="post" action="/auth/logout"><button type="submit">로그아웃</button></form></li>`;
+      : `<li><span class="nav-user">${avatarHtml}${escapeHtml(displayName)}</span></li><li><a href="/account">계정</a></li><li><form class="logout-form" method="post" action="/auth/logout"><button type="submit">로그아웃</button></form></li>`;
 
   return `<!doctype html>
 <html lang="ko">
