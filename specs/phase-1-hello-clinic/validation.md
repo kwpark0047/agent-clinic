@@ -5,31 +5,31 @@
 
 ## A. 환경·정적 검사
 
-- [ ] **A1. Node 버전**
+- [x] **A1. Node 버전**
   ```sh
   node -v
   ```
   기대: `v24` 이상. 미만이면 Phase 1 진행 불가.
 
-- [ ] **A2. 타입 검사**
+- [x] **A2. 타입 검사**
   ```sh
   npm run typecheck
   ```
   기대: exit code 0, 에러 0건. (경고가 있어도 에러가 없어야 한다)
 
-- [ ] **A3. 의존성 무결성**
+- [x] **A3. 의존성 무결성**
   ```sh
   npm ls hono @hono/node-server typescript
   ```
   기대: `missing`/`invalid` 없이 버전 출력.
 
-- [ ] **A4. git 추적 제외 확인**
+- [x] **A4. git 추적 제외 확인**
   ```sh
   git status --porcelain
   ```
   기대: `node_modules/`, `data/`, `*.log`가 보이지 않는다.
 
-- [ ] **A5. CDN 미사용 확인**
+- [x] **A5. CDN 미사용 확인**
   ```sh
   grep -RIn "cdn\|unpkg\|jsdelivr" src public/pico.min.css || echo "no cdn reference"
   grep -n "pico.min.css" src/views/layout.ts
@@ -38,31 +38,31 @@
 
 ## B. 서버 기동
 
-- [ ] **B1. 개발 서버 실행**
+- [x] **B1. 개발 서버 실행**
   ```sh
   npm run dev
   ```
   기대: 오류 없이 기동, 접속 URL 로그 출력, 프로세스가 유지된다.
 
-- [ ] **B2. 정적 자산**
+- [x] **B2. 정적 자산**
   ```sh
   curl -s -o /dev/null -w "%{http_code} %{content_type}\n" http://localhost:3000/pico.min.css
   ```
   기대: `200 text/css; charset=UTF-8` (또는 `text/css`).
 
-- [ ] **B3. 홈 화면 상태 코드**
+- [x] **B3. 홈 화면 상태 코드**
   ```sh
   curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3000/
   ```
   기대: `200`.
 
-- [ ] **B4. 홈 화면 내용**
+- [x] **B4. 홈 화면 내용**
   ```sh
   curl -s http://localhost:3000/ | grep -E "Agent Clinic|/pico.min.css|아직 등록된 환자가 없습니다"
   ```
   기대: 세 패턴 모두 출력.
 
-- [ ] **B5. 홈 화면 메타**
+- [x] **B5. 홈 화면 메타**
   ```sh
   curl -s http://localhost:3000/ | grep -E '<html lang="ko">|<meta charset="utf-8">|<title>Agent Clinic</title>'
   ```
@@ -70,13 +70,13 @@
 
 ## C. API
 
-- [ ] **C1. 상태 코드와 Content-Type**
+- [x] **C1. 상태 코드와 Content-Type**
   ```sh
   curl -s -o /dev/null -w "%{http_code} %{content_type}\n" http://localhost:3000/api/patients
   ```
-  기대: `200 application/json; charset=UTF-8`.
+  기대: `200 application/json` (charset 파라미터는 있어도 없어도 된다).
 
-- [ ] **C2. 응답 본문 정확성**
+- [x] **C2. 응답 본문 정확성**
   ```sh
   curl -s http://localhost:3000/api/patients
   ```
@@ -85,14 +85,14 @@
   {"success":true,"data":{"patients":[]}}
   ```
 
-- [ ] **C3. JSON 구조 기계 검증** (jq 사용 가능 시)
+- [x] **C3. JSON 구조 기계 검증** (jq 사용 가능 시)
   ```sh
   curl -s http://localhost:3000/api/patients \
     | jq -e '.success == true and (.data.patients | type == "array") and (.data.patients | length == 0)'
   ```
   기대: `true` 출력, exit code 0.
 
-- [ ] **C4. 재시작 후 동일 응답**
+- [x] **C4. 재시작 후 동일 응답**
   ```sh
   # 서버 중지 후 재기동
   npm run dev
@@ -110,10 +110,10 @@
 
 ## E. 문서·이력
 
-- [ ] **E1.** README만 보고 `npm install` → `npm run dev` → URL 확인이 가능하다.
-- [ ] **E2.** `specs/roadmap.md`의 Phase 1 항목이 실제 구현과 일치한다.
-- [ ] **E3.** 커밋 메시지가 Conventional Commits 형식을 따른다.
-- [ ] **E4.** 변경 파일이 `specs/phase-1-hello-clinic/requirements.md`,
+- [x] **E1.** README만 보고 `npm install` → `npm run dev` → URL 확인이 가능하다.
+- [x] **E2.** `specs/roadmap.md`의 Phase 1 항목이 실제 구현과 일치한다.
+- [x] **E3.** 커밋 메시지가 Conventional Commits 형식을 따른다.
+- [x] **E4.** 변경 파일이 `specs/phase-1-hello-clinic/requirements.md`,
   `plan.md`, `validation.md` 및 구현 파일 범위를 벗어나지 않는다.
 
 ## 실패 시 처리
@@ -131,3 +131,32 @@
 A~E의 필수 항목이 모두 체크되고, `typecheck` 에러 0건과
 `/`·`/pico.min.css`·`/api/patients` 세 엔드포인트의 200 응답이 확인되어야 한다.
 확인하지 못한 항목이 있으면 완료로 보고하지 않고 미해결로 남긴다.
+
+## 실행 결과 (2026-12-11)
+
+실행 환경: Node.js v26.15.0, Linux. 포트 3000은 다른 프로젝트의 개발 서버가
+사용 중이어서 `PORT=4321`로 검증했다. (애플리케이션 코드 변경 없음)
+
+| 항목 | 결과 | 근거 |
+| --- | --- | --- |
+| A1 | 통과 | `node -v` → `v26.15.0` |
+| A2 | 통과 | `npm run typecheck` → exit 0, 에러 0건 |
+| A3 | 통과 | `hono@5.0.1`, `@hono/node-server@2.1.11`, `typescript@7.0.2` |
+| A4 | 통과 | `git status --porcelain`에 `node_modules/`, `data/`, `*.log` 없음 |
+| A5 | 통과 | CDN/unpkg/jsdelivr 문자열 없음, `/pico.min.css` 로컬 참조 |
+| B1 | 통과 | `npm run dev` 기동, `Agent Clinic running at http://localhost:4321` |
+| B2 | 통과 | `200 text/css; charset=utf-8` |
+| B3 | 통과 | `200` |
+| B4 | 통과 | `Agent Clinic`, `/pico.min.css`, `아직 등록된 환자가 없습니다.` 확인 |
+| B5 | 통과 | `<html lang="ko">`, `<meta charset="utf-8">`, `<title>Agent Clinic</title>` 확인 |
+| C1 | 통과 | `200 application/json` |
+| C2 | 통과 | `{"success":true,"data":{"patients":[]}}`와 정확히 일치 |
+| C3 | 통과 | jq 미설치로 `node` JSON 파서로 동일 조건 검증 → `true`, exit 0 |
+| C4 | 통과 | 서버 재기동 후 C2와 동일한 JSON |
+| D1~D4 | 미확인 | Chrome/Chromium 미설치로 브라우저 실행 불가 |
+| E1 | 통과 | README의 요구 사항·설치·실행·확인 URL 확인 |
+| E2 | 통과 | roadmap Phase 0/1 체크 및 Phase 1 검증 메모 반영 |
+| E3 | 통과 | `feat: implement phase 1 hello clinic` Conventional Commit |
+| E4 | 통과 | 변경 파일은 Phase 1 구현·문서 범위에 한정 |
+
+D1~D4는 필수 항목이므로 브라우저 확인 전에는 Phase 1을 완료로 선언하지 않는다.

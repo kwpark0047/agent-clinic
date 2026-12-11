@@ -22,6 +22,90 @@
 - 인증/로그인은 없으며, 로컬 단일 사용자를 가정한다.
 - 비밀값, 개인정보, 외부 API 키를 저장하거나 요구하지 않는다.
 
+## 스택별 채택 이유와 사용 규칙
+
+### TypeScript (strict)
+
+- **이유:** DB 행, 폼 입력, API 응답의 형태를 컴파일 타임에 고정한다.
+- **규칙:**
+  - `strict: true`, `noEmit`, `allowImportingTsExtensions`, `verbatimModuleSyntax`,
+    `erasableSyntaxOnly`를 사용한다.
+  - 상대 임포트는 `.ts` 확장자를 명시한다. (`import { app } from "./app.ts"`)
+  - `enum`, `namespace`, 파라미터 프로퍼티 등 타입 스트리핑이 지우지 못하는 문법은
+    쓰지 않는다.
+  - `any`로 느슨하게 풀지 않고, 필요하면 `unknown` + 타입 좁히기를 사용한다.
+
+### Node.js 24 LTS 이상
+
+- **이유:** DB 드라이버(`node:sqlite`), 테스트 러너(`node:test`), TypeScript 실행
+  (타입 스트리핑)을 모두 내장 기능으로 해결한다.
+- **규칙:** `package.json`의 `engines.node`에 `>=24`를 명시한다. 24 미만에서는
+  실행하지 않는다.
+- **참고:** `node:sqlite`는 Node 24에서도 experimental이라 실행 시 경고가 출력될 수
+  있다. 동작에는 문제가 없으며, 경고를 없애기 위해 외부 드라이버를 추가하지 않는다.
+
+### Hono + `@hono/node-server`
+
+- **이유:** 작은 번들, 단순한 라우팅, HTML/JSON 응답 API를 한 곳에서 제공한다.
+- **규칙:**
+  - HTML은 `c.html(...)`, JSON은 `c.json(...)`으로 응답한다.
+  - 정적 파일은 `serveStatic({ root: "./public" })`로 서빙한다.
+  - 라우트는 `src/routes/`로 분리하고 `app.route()`로 마운트한다.
+  - Node 기동은 `serve({ fetch: app.fetch, port })`를 사용한다.
+  - Hono는 **서버에서만** 사용한다. 클라이언트 번들은 만들지 않는다.
+
+### 문자열 템플릿 함수
+
+- **이유:** JSX·뷰 엔진·빌드 단계 없이 HTML을 만들 수 있다.
+- **규칙:**
+  - `src/views/`의 함수 하나가 HTML 문자열 하나를 반환한다.
+  - 레이아웃은 `layout({ title, body })` 형태로 한 곳에서 관리한다.
+  - 사용자 입력을 HTML에 넣을 때는 반드시 이스케이프 헬퍼를 거친다. (Phase 5부터)
+  - 템플릿 안에 비즈니스 로직을 넣지 않는다. 데이터 가공은 라우트/DB 계층에서 한다.
+
+### Pico CSS (로컬 번들)
+
+- **이유:** 클래스 없이 시맨틱 태그만으로 읽기 좋은 화면을 만들 수 있다.
+- **규칙:**
+  - `public/pico.min.css`에 파일을 커밋하고 `/pico.min.css`로 서빙한다.
+  - CDN, `@import`, 외부 폰트를 쓰지 않는다. (오프라인 실행 보장)
+  - 커스텀 CSS는 정말 필요할 때만 최소한으로 추가한다.
+  - Pico의 기본 시맨틱 스타일을 우선 사용하고, `class` 남용을 피한다.
+
+### `node:sqlite` (`DatabaseSync`)
+
+- **이유:** 파일 하나로 끝나는 로컬 DB. 별도 서버·ORM·마이그레이션 도구가 필요 없다.
+- **규칙:**
+  - DB 파일은 `data/clinic.db`, `.gitignore` 대상이다.
+  - 시작 시 `CREATE TABLE IF NOT EXISTS`로 스키마를 보장한다.
+  - 쿼리는 `db.prepare(...).run/get/all`로 직접 작성한다.
+  - 다중 쓰기는 `BEGIN`/`COMMIT`으로 묶는다.
+  - SQL에 사용자 입력을 문자열로 이어 붙이지 않고, 반드시 바인딩 파라미터(`?`)를
+    사용한다.
+
+### `node:test` + `node:assert`
+
+- **이유:** 추가 테스트 프레임워크 없이 `npm test`로 핵심 흐름을 검증한다.
+- **규칙:**
+  - 접수 → 목록 → 상세 → 처방 → 404 순서만 검증한다.
+  - UI 세부 묘사는 테스트하지 않는다.
+  - 테스트는 `:memory:` 또는 임시 DB 파일을 사용해 `data/clinic.db`를 건드리지
+    않는다.
+
+### `node --watch`
+
+- **이유:** 빌드 단계와 개발 서버 프레임워크 없이 파일 변경 시 재시작한다.
+- **규칙:** `dev` 스크립트는 `node --watch src/server.ts`를 사용한다. `tsx`는 정말
+  필요한 경우에만 허용되는 예외다.
+
+## 의존성 최소화 원칙
+
+- 런타임 의존성은 `hono`, `@hono/node-server` 두 개를 유지한다.
+- 새 의존성을 추가하려면 먼저 이 문서에 허용 여부와 이유를 기록하고 사용자 승인을
+  받는다.
+- "편해서" 추가하는 라이브러리(ORM, UI 프레임워크, 상태관리, 번들러)는 추가하지
+  않는다. Node 내장 기능으로 대체할 수 있는지 먼저 확인한다.
+
 ## 금지 기술
 
 | 금지 | 이유 |

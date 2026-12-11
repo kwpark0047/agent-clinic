@@ -130,3 +130,18 @@ Step 1 → Step 2 → Step 3 → Step 4 → Step 5 → Step 6 → Step 7 → Ste
 Step 2(의존성)와 Step 3(Pico 자산)은 서로 독립적이지만, Step 4가 둘 다 필요하므로
 순서를 유지한다. Step 5와 Step 6은 모두 Step 4 이후에 가능하며, 파일이 겹치는
 `src/server.ts` 편집은 순차적으로 수행한다.
+
+## 진행 상태
+
+- [x] Step 1. 프로젝트 기반 파일 생성
+- [x] Step 2. 의존성 설치 (`hono`, `@hono/node-server`, `typescript`, `@types/node`)
+- [x] Step 3. Pico CSS 2.1.1 로컬 자산 추가 (`public/pico.min.css`, 83KB)
+- [x] Step 4. 서버 골격
+- [x] Step 5. 공통 레이아웃과 홈 화면
+- [x] Step 6. 환자 목록 API
+- [x] Step 7. README와 로드맵 갱신
+- [ ] Step 8. 최종 수동 검증 — A~C 통과, 커밋 완료.
+  D1~D4는 Chrome/Chromium 미설치로 미확인.
+
+검증 결과는 [validation.md](validation.md)의 `실행 결과` 표와 대조했다.
+브라우저 확인(D1~D4)이 남아 있어 Phase 1 완료 선언은 보류한다.

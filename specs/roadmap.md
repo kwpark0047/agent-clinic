@@ -1,22 +1,57 @@
 # Roadmap
 
 아주 작은 단위로 나눈다. 각 Phase는 **하나의 확인 가능한 결과**를 남기고,
-완료 기준을 만족한 뒤 다음 Phase로 넘어간다.
+완료 기준을 만족한 뒤 다음 Phase로 넘어간다. 완료 판정 규칙은
+[definition-of-done.md](definition-of-done.md)를 따른다.
+
+## 단계 묶음
+
+| 묶음 | Phase | 목적 |
+| --- | --- | --- |
+| 기반 | 0 ~ 2 | 저장소·서버·레이아웃이 서는 단계 |
+| 데이터 기반 | 3 ~ 4 | DB와 증상 어휘를 고정하는 단계 |
+| 핵심 진료 흐름 | 5 ~ 8 | 접수 → 목록 → 상세 → 처방 |
+| 품질 | 9 ~ 10 | 오류 처리와 자동 검증 |
+| 마무리 | 11 | MVP 성공 기준 대조 |
+
+## 순서 설계 근거
+
+- **Phase 1에서 API 계약을 먼저 고정:** 화면보다 응답 형식(`{success, data}`)을 먼저
+  정하면 Phase 3에서 데이터 소스만 바꿔도 UI가 깨지지 않는다. 빈 배열은 가짜 구현이
+  아니라 계약의 골격이다.
+- **Phase 3을 Phase 5보다 앞에:** 접수 기능을 만들 때 저장소가 이미 있어야 재작업이
+  없다.
+- **Phase 4를 접수 직전에:** 증상 선택지는 폼과 상세가 같은 상수를 봐야 하므로 폼보다
+  먼저 어휘를 확정한다.
+- **Phase 6에서 Phase 1의 자리표시를 교체:** 홈의 빈 상태 문구는 유지하고 데이터만
+  실제 목록으로 바꾼다. Phase 6은 조회 연결에 집중한다.
+- **Phase 9를 기능 뒤에:** 실제 오류 흐름(빈 이름, 없는 ID, 잘못된 증상)이 모두 나온
+  뒤에 공통 처리를 하면 누락이 적다.
+- **Phase 10을 마지막 기능 뒤에:** 접수→목록→상세→처방→404 전체 경로가 완성된 뒤
+  한 번에 시나리오 테스트를 작성한다.
+
+## 완료 판정
+
+- 체크박스는 구현과 검증을 마친 뒤에만 체크한다.
+- 기준 미달이면 다음 Phase로 넘어가지 않는다.
+- Phase별 수용 기준과 DoD는 `specs/phase-<n>-<이름>/` 문서에 둔다.
 
 ## Phase 0. 저장소 기본 정리
-- [ ] `.gitignore`에 `node_modules/`, `data/`, `.env*` 추가
-- [ ] `README.md`에 실행 방법 추가
+- [x] `.gitignore`에 `node_modules/`, `data/`, `.env*` 추가
+- [x] `README.md`에 실행 방법 추가
 - 완료 기준: `git status`에 불필요한 파일이 보이지 않는다.
 
 ## Phase 1. Hello Clinic (Pico CSS + 환자 API)
-- [ ] `package.json` 생성 (`type: module`, `engines.node >= 24`)
-- [ ] Hono + `@hono/node-server` 설치
-- [ ] `public/pico.min.css` 로컬 저장 및 정적 서빙
-- [ ] 공통 레이아웃(`src/views/layout.ts`)과 홈 화면 `GET /`
-- [ ] `GET /api/patients` → `{ success: true, data: { patients: [] } }`
-- [ ] `npm run dev`로 서버 실행
+- [x] `package.json` 생성 (`type: module`, `engines.node >= 24`)
+- [x] Hono + `@hono/node-server` 설치
+- [x] `public/pico.min.css` 로컬 저장 및 정적 서빙
+- [x] 공통 레이아웃(`src/views/layout.ts`)과 홈 화면 `GET /`
+- [x] `GET /api/patients` → `{ success: true, data: { patients: [] } }`
+- [x] `npm run dev`로 서버 실행
 - 완료 기준: `/`가 200으로 열리고 Pico 스타일이 적용되며,
   `/api/patients`가 200과 빈 목록 JSON을 반환한다.
+- 검증: `specs/phase-1-hello-clinic/validation.md`의 A~C 통과.
+  D(브라우저 육안 확인)는 Chrome/Chromium이 없는 환경이라 미확인.
 
 ## Phase 2. 레이아웃 확장과 404
 - [ ] 공통 레이아웃에 푸터·페이지 타이틀 확장
