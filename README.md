@@ -11,7 +11,7 @@ AI 에이전트의 이상 동작을 **환자 접수 → 목록 → 상세 → �
 - **환자 상세** — 모델명, 증상과 그 설명, 심각도, 접수일 표시
 - **처방 기록** — 상세 페이지에서 컨텍스트 주입 내용을 기록하고 최신순 이력으로 확인 (추가 전용, 수정·삭제 없음)
 - **환자 목록 API** — `GET /api/patients` (심각도 필터 지원)
-- **구글 로그인(선택)** — 환경변수 설정 시 전체 화면을 로그인으로 보호. 미설정 시 기존 로컬 모드로 동작
+- **이메일 로그인** — `SESSION_SECRET` 설정 시 전체 화면을 로그인으로 보호. 미설정 시 기존 로컬 모드로 동작
 
 ## 스크린 흐름
 
@@ -46,13 +46,12 @@ PORT=3100 SESSION_SECRET='충분히 긴 비밀값' npm run dev
 | 이름 | 필수 | 설명 |
 | --- | --- | --- |
 | `SESSION_SECRET` | 예 (서버 기동 시) | 세션 쿠키 서명 키. 없으면 서버가 기동에 실패하고 명시 오류를 출력한다. |
-| `GOOGLE_CLIENT_ID` | 아니오 (로그인 활성화 시 필요) | 설정하면 구글 로그인이 활성화되어 전체 화면이 보호된다. 없으면 로컬 모드로 열린다. |
 | `PORT` | 아니오 | 기본값 3000. |
 
-구글 로그인을 활성화하려면:
+이메일 회원가입(`POST /auth/signup`)과 로그인(`POST /auth/login`)만으로 계정이 동작하므로, 서버 기동 시 `SESSION_SECRET`만 있으면 된다:
 
 ```sh
-SESSION_SECRET='충분히 긴 비밀값' GOOGLE_CLIENT_ID='발급받은 클라이언트 ID' npm run dev
+SESSION_SECRET='충분히 긴 비밀값' npm run dev
 ```
 
 ## 확인할 수 있는 것 (경로)
@@ -65,7 +64,10 @@ SESSION_SECRET='충분히 긴 비밀값' GOOGLE_CLIENT_ID='발급받은 클라�
 | `GET /patients/:id` | 환자 상세와 처방 이력 |
 | `POST /patients/:id/prescriptions` | 처방 기록 (컨텍스트 주입 내용) |
 | `GET /api/patients` | 환자 목록 JSON. `?severity=critical\|high\|medium\|low` 필터 지원 |
-| `GET /login` | 구글 로그인 (활성화 시) / 설정 안내 (비활성 시) |
+| `GET /login` | 이메일 로그인 폼 |
+| `GET /signup` | 이메일 회원가입 폼 |
+| `POST /auth/signup` | 회원가입 후 계정 페이지로 이동 (잘못된 입력은 400과 오류 표시) |
+| `POST /auth/login` | 로그인 후 홈으로 이동 (틀린 자격은 401과 일반 오류 표시) |
 | `POST /auth/logout` | 로그아웃 |
 | `GET /pico.min.css`, `GET /style.css` | 로컬 정적 자산 (CDN 미사용) |
 

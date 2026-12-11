@@ -3,20 +3,23 @@ import { Hono, type Context } from "hono";
 import {
   authEnabled,
   clearSessionCookieHeader,
+  createPasswordCredentials,
   createSessionToken,
   currentSessionUser,
   sessionCookieHeader,
-  verifyGoogleIdToken,
+  verifyPassword,
   type AuthConfig,
 } from "../auth.ts";
 import {
+  createUserByEmail,
   deleteUserById,
+  getUserByEmail,
   getUserById,
   getPatientById,
   insertPatient,
   insertPrescription,
   listPrescriptions,
-  upsertUserByGoogleProfile,
+  touchLastLogin,
 } from "../db.ts";
 import { isSymptomId } from "../symptoms.ts";
 import { accountPage } from "../views/account.ts";
@@ -31,6 +34,17 @@ import { isPatientSeverity } from "./patients.ts";
 function textField(body: Record<string, string | File>, name: string): string {
   const value = body[name];
   return typeof value === "string" ? value.trim() : "";
+}
+
+const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+function rawField(body: Record<string, string | File>, name: string): string {
+  const value = body[name];
+  return typeof value === "string" ? value : "";
+}
+
+function emailField(body: Record<string, string | File>): string {
+  return rawField(body, "email").trim().toLowerCase();
 }
 
 export function parsePatientId(raw: string): number | undefined {
@@ -75,91 +89,122 @@ export function createPagesRoute(db: DatabaseSync, auth: AuthConfig = {}): Hono 
     return {
       email: account.email,
       ...(account.name !== null ? { name: account.name } : {}),
-      ...(account.picture !== null ? { picture: account.picture } : {}),
     };
   };
 
   pagesRoute.get("/login", (c) => {
-    if (!authEnabled(auth)) {
-      return c.html(loginPage(undefined, userOf(c)), 503);
-    }
-    return c.html(loginPage(auth.googleClientId, userOf(c)));
+    return c.html(loginPage({ user: userOf(c) }));
   });
 
   pagesRoute.get("/signup", (c) => {
-    if (!authEnabled(auth)) {
-      return c.html(signupPage(undefined, userOf(c)), 503);
-    }
-    return c.html(signupPage(auth.googleClientId, userOf(c)));
+    return c.html(signupPage({ user: userOf(c) }));
   });
 
-  pagesRoute.post("/auth/google", async (c) => {
+  pagesRoute.post("/auth/signup", async (c) => {
+    const body = await c.req.parseBody();
+    const email = emailField(body);
+    const password = rawField(body, "password");
+
     if (!authEnabled(auth) || !auth.sessionSecret) {
-      return c.json(
-        {
-          success: false,
-          error: {
-            code: "LOGIN_NOT_CONFIGURED",
-            message: "구글 로그인이 설정되지 않았습니다.",
-          },
-        },
+      return c.html(
+        signupPage({
+          email,
+          error: "로그인이 설정되지 않았습니다.",
+          user: userOf(c),
+        }),
         503,
       );
     }
-
-    let credential: unknown;
-    try {
-      const body: unknown = await c.req.json();
-      credential =
-        typeof body === "object" && body !== null
-          ? (body as { credential?: unknown }).credential
-          : undefined;
-    } catch {
-      credential = undefined;
+    if (!EMAIL_PATTERN.test(email)) {
+      return c.html(
+        signupPage({
+          email,
+          error: "이메일 형식이 올바르지 않습니다.",
+          user: userOf(c),
+        }),
+        400,
+      );
     }
-    if (typeof credential !== "string" || credential === "") {
-      return c.json(
-        {
-          success: false,
-          error: {
-            code: "INVALID_REQUEST",
-            message: "credential이 필요합니다.",
-          },
-        },
+    if (password.length < 8) {
+      return c.html(
+        signupPage({
+          email,
+          error: "비밀번호는 8자 이상이어야 합니다.",
+          user: userOf(c),
+        }),
         400,
       );
     }
 
-    const user = await verifyGoogleIdToken(credential, auth);
-    if (user === undefined) {
-      return c.json(
-        {
-          success: false,
-          error: {
-            code: "INVALID_GOOGLE_TOKEN",
-            message: "구글 토큰 검증에 실패했습니다.",
-          },
-        },
-        401,
-      );
-    }
-
-    const { user: dbUser, isNewUser } = upsertUserByGoogleProfile(
+    const credentials = createPasswordCredentials(password);
+    const account = createUserByEmail(
       db,
-      user,
+      {
+        email,
+        passwordHash: credentials.hash,
+        passwordSalt: credentials.salt,
+      },
       new Date().toISOString(),
     );
+    if (account === undefined) {
+      return c.html(
+        signupPage({
+          email,
+          error: "이미 가입된 이메일입니다.",
+          user: userOf(c),
+        }),
+        400,
+      );
+    }
 
     c.header(
       "Set-Cookie",
       sessionCookieHeader(
-        createSessionToken(user, auth.sessionSecret, undefined, dbUser.id),
+        createSessionToken(account.id, account.email, auth.sessionSecret),
       ),
     );
-    return c.json({
-      success: true,
-      data: { email: user.email, userId: dbUser.id, isNewUser },
-    });
+    return c.redirect("/account", 302);
+  });
+
+  pagesRoute.post("/auth/login", async (c) => {
+    const body = await c.req.parseBody();
+    const email = emailField(body);
+    const password = rawField(body, "password");
+
+    if (!authEnabled(auth) || !auth.sessionSecret) {
+      return c.html(
+        loginPage({
+          email,
+          error: "로그인이 설정되지 않았습니다.",
+          user: userOf(c),
+        }),
+        503,
+      );
+    }
+
+    const account = getUserByEmail(db, email);
+    if (
+      account === undefined ||
+      !verifyPassword(password, account.passwordSalt, account.passwordHash)
+    ) {
+      return c.html(
+        loginPage({
+          email,
+          error: "이메일 또는 비밀번호가 올바르지 않습니다.",
+          user: userOf(c),
+        }),
+        401,
+      );
+    }
+
+    touchLastLogin(db, account.id, new Date().toISOString());
+    c.header(
+      "Set-Cookie",
+      sessionCookieHeader(
+        createSessionToken(account.id, account.email, auth.sessionSecret),
+      ),
+    );
+    return c.redirect("/", 302);
   });
 
   pagesRoute.post("/auth/logout", (c) => {
@@ -169,7 +214,7 @@ export function createPagesRoute(db: DatabaseSync, auth: AuthConfig = {}): Hono 
 
   pagesRoute.get("/account", (c) => {
     if (!authEnabled(auth)) {
-      return c.html(loginPage(undefined, userOf(c)), 503);
+      return c.html(loginPage({ user: userOf(c) }), 503);
     }
     const session = currentSessionUser(c.req.header("cookie"), auth);
     const account =
@@ -180,14 +225,25 @@ export function createPagesRoute(db: DatabaseSync, auth: AuthConfig = {}): Hono 
     return c.html(accountPage(account, userOf(c)));
   });
 
-  pagesRoute.post("/account/delete", (c) => {
+  pagesRoute.post("/account/delete", async (c) => {
     if (!authEnabled(auth)) {
-      return c.html(loginPage(undefined, userOf(c)), 503);
+      return c.html(loginPage({ user: userOf(c) }), 503);
     }
     const session = currentSessionUser(c.req.header("cookie"), auth);
-    if (session?.userId !== undefined) {
-      deleteUserById(db, session.userId);
+    const account =
+      session?.userId === undefined ? undefined : getUserById(db, session.userId);
+    if (account === undefined) {
+      return c.redirect("/login", 302);
     }
+    const body = await c.req.parseBody();
+    const password = rawField(body, "password");
+    if (!verifyPassword(password, account.passwordSalt, account.passwordHash)) {
+      return c.html(
+        accountPage(account, userOf(c), "비밀번호가 올바르지 않습니다."),
+        400,
+      );
+    }
+    deleteUserById(db, account.id);
     c.header("Set-Cookie", clearSessionCookieHeader());
     return c.redirect("/login", 302);
   });

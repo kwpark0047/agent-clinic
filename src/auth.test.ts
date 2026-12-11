@@ -1,492 +1,393 @@
+import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 import {
   authEnabled,
+  createPasswordCredentials,
   createSessionToken,
   readSessionUser,
-  verifyGoogleIdToken,
-  type AuthConfig,
-  type SessionUser,
+  verifyPassword,
 } from "./auth.ts";
-import { getUserById, initDatabase } from "./db.ts";
+import { createUserByEmail, getUserByEmail, initDatabase } from "./db.ts";
 
 const SECRET = "test-session-secret";
-const CLIENT_ID = "test-client-id";
-const USER: SessionUser = {
-  sub: "1234567890",
-  email: "user@example.com",
-  name: "테스터",
-};
-const PICTURE = "https://example.com/avatar.jpg";
+const EMAIL = "user@example.com";
+const PASSWORD = "password123";
 
-function tokenInfoFetch(payload: unknown, ok = true): typeof fetch {
-  return (async () =>
-    new Response(JSON.stringify(payload), {
-      status: ok ? 200 : 400,
-      headers: { "content-type": "application/json" },
-    })) as unknown as typeof fetch;
+type TestDb = ReturnType<typeof initDatabase>;
+type TestApp = ReturnType<typeof createApp>;
+
+function makeApp(auth: { sessionSecret?: string } = { sessionSecret: SECRET }) {
+  const db = initDatabase(":memory:");
+  return { db, app: createApp(db, auth) };
 }
 
-function validTokenInfo(): Record<string, unknown> {
-  return {
-    iss: "https://accounts.google.com",
-    aud: CLIENT_ID,
-    exp: Math.floor(Date.now() / 1000) + 600,
-    sub: USER.sub,
-    email: USER.email,
-    email_verified: "true",
-    name: USER.name,
-    picture: PICTURE,
-  };
+function postForm(
+  app: TestApp,
+  path: string,
+  fields: Record<string, string>,
+  cookie?: string,
+) {
+  return app.request(path, {
+    method: "POST",
+    headers: {
+      "content-type": "application/x-www-form-urlencoded",
+      ...(cookie ? { cookie } : {}),
+    },
+    body: new URLSearchParams(fields).toString(),
+  });
+}
+
+function cookieFrom(res: Response): string {
+  return (res.headers.get("set-cookie") ?? "").split(";")[0];
+}
+
+function seedUser(
+  db: TestDb,
+  email = EMAIL,
+  password = PASSWORD,
+  nowIso = "2026-01-01T00:00:00.000Z",
+) {
+  const { salt, hash } = createPasswordCredentials(password);
+  const user = createUserByEmail(
+    db,
+    { email, passwordHash: hash, passwordSalt: salt },
+    nowIso,
+  );
+  if (!user) throw new Error("seed user failed");
+  return user;
 }
 
 describe("authEnabled", () => {
-  it("requires both client id and session secret", () => {
+  it("is enabled only with a session secret", () => {
     expect(authEnabled({})).toBe(false);
-    expect(authEnabled({ googleClientId: CLIENT_ID })).toBe(false);
-    expect(authEnabled({ sessionSecret: SECRET })).toBe(false);
-    expect(
-      authEnabled({ googleClientId: CLIENT_ID, sessionSecret: SECRET }),
-    ).toBe(true);
+    expect(authEnabled({ sessionSecret: SECRET })).toBe(true);
+  });
+});
+
+describe("password credentials (scrypt)", () => {
+  it("hashes the password and verifies it", () => {
+    const { salt, hash } = createPasswordCredentials(PASSWORD);
+    expect(hash).not.toBe(PASSWORD);
+    expect(salt.length).toBeGreaterThan(0);
+    expect(verifyPassword(PASSWORD, salt, hash)).toBe(true);
+  });
+
+  it("rejects a wrong password", () => {
+    const { salt, hash } = createPasswordCredentials(PASSWORD);
+    expect(verifyPassword("wrong-password", salt, hash)).toBe(false);
+  });
+
+  it("uses a different salt per credential", () => {
+    const a = createPasswordCredentials(PASSWORD);
+    const b = createPasswordCredentials(PASSWORD);
+    expect(a.salt).not.toBe(b.salt);
+  });
+
+  it("rejects null salt or hash (dormant migrated rows)", () => {
+    expect(verifyPassword(PASSWORD, null, "hash")).toBe(false);
+    expect(verifyPassword(PASSWORD, "salt", null)).toBe(false);
+    expect(verifyPassword(PASSWORD, null, null)).toBe(false);
   });
 });
 
 describe("session token", () => {
-  it("round-trips a user through create and read", () => {
-    const token = createSessionToken(USER, SECRET, 1_000);
-    expect(readSessionUser(`session=${token}`, SECRET, 1_100)).toEqual(USER);
+  it("roundtrips userId and email", () => {
+    const token = createSessionToken(1, EMAIL, SECRET, 1000);
+    expect(readSessionUser(`session=${token}`, SECRET, 1000)).toEqual({
+      userId: 1,
+      email: EMAIL,
+    });
   });
 
-  it("finds the session cookie among other cookies", () => {
-    const token = createSessionToken(USER, SECRET, 1_000);
+  it("parses the session cookie among others", () => {
+    const token = createSessionToken(2, EMAIL, SECRET, 1000);
     expect(
-      readSessionUser(`theme=dark; session=${token}; other=1`, SECRET, 1_100),
-    ).toEqual(USER);
+      readSessionUser(`theme=dark; session=${token}; other=x`, SECRET, 1000),
+    ).toEqual({ userId: 2, email: EMAIL });
   });
 
-  it("rejects a tampered signature", () => {
-    const token = createSessionToken(USER, SECRET, 1_000);
-    const tampered =
-      token.slice(0, -1) + (token.endsWith("A") ? "B" : "A");
-    expect(readSessionUser(`session=${tampered}`, SECRET, 1_100)).toBeUndefined();
+  it("rejects a tampered token", () => {
+    const token = createSessionToken(1, EMAIL, SECRET, 1000);
+    const tampered = (token[0] === "A" ? "B" : "A") + token.slice(1);
+    expect(readSessionUser(`session=${tampered}`, SECRET, 1000)).toBeUndefined();
   });
 
-  it("rejects a token verified with the wrong secret", () => {
-    const token = createSessionToken(USER, SECRET, 1_000);
+  it("rejects a token signed with a different secret", () => {
+    const token = createSessionToken(1, EMAIL, SECRET, 1000);
     expect(
-      readSessionUser(`session=${token}`, "other-secret", 1_100),
+      readSessionUser(`session=${token}`, "another-secret", 1000),
     ).toBeUndefined();
   });
 
   it("rejects an expired token", () => {
-    const token = createSessionToken(USER, SECRET, 1_000);
-    expect(
-      readSessionUser(`session=${token}`, SECRET, 1_000 + 24 * 60 * 60 + 1),
-    ).toBeUndefined();
+    const token = createSessionToken(1, EMAIL, SECRET, 1000);
+    expect(readSessionUser(`session=${token}`, SECRET, 1000 + 86401)).toBeUndefined();
   });
 
-  it("rejects a missing or malformed cookie", () => {
-    expect(readSessionUser(undefined, SECRET)).toBeUndefined();
-    expect(readSessionUser("theme=dark", SECRET)).toBeUndefined();
-    expect(readSessionUser("session=not-a-token", SECRET)).toBeUndefined();
+  it("rejects missing or garbage cookies", () => {
+    expect(readSessionUser(undefined, SECRET, 1000)).toBeUndefined();
+    expect(readSessionUser("session=garbage", SECRET, 1000)).toBeUndefined();
   });
 });
 
-describe("verifyGoogleIdToken", () => {
-  const auth = (overrides: Partial<AuthConfig> = {}): AuthConfig => ({
-    googleClientId: CLIENT_ID,
-    sessionSecret: SECRET,
-    fetchFn: tokenInfoFetch(validTokenInfo()),
-    ...overrides,
-  });
-
-  it("accepts a valid tokeninfo response", async () => {
-    await expect(verifyGoogleIdToken("token", auth())).resolves.toEqual({
-      ...USER,
-      picture: PICTURE,
-    });
-  });
-
-  it("accepts a tokeninfo response without a name", async () => {
-    const { name: _name, ...withoutName } = validTokenInfo();
-    const result = await verifyGoogleIdToken(
-      "token",
-      auth({ fetchFn: tokenInfoFetch(withoutName) }),
-    );
-    expect(result).toEqual({ ...USER, name: USER.email, picture: PICTURE });
-  });
-
-  it.each([
-    ["aud mismatch", { ...validTokenInfo(), aud: "another-client" }],
-    [
-      "expired token",
-      {
-        ...validTokenInfo(),
-        exp: Math.floor(Date.now() / 1000) - 600,
-      },
-    ],
-    ["wrong issuer", { ...validTokenInfo(), iss: "https://evil.example.com" }],
-    ["missing email", { ...validTokenInfo(), email: "" }],
-    ["unverified email", { ...validTokenInfo(), email_verified: "false" }],
-  ])("rejects %s", async (_label, payload) => {
-    await expect(
-      verifyGoogleIdToken("token", auth({ fetchFn: tokenInfoFetch(payload) })),
-    ).resolves.toBeUndefined();
-  });
-
-  it("rejects when email_verified is missing", async () => {
-    const { email_verified: _verified, ...withoutVerified } = validTokenInfo();
-    await expect(
-      verifyGoogleIdToken(
-        "token",
-        auth({ fetchFn: tokenInfoFetch(withoutVerified) }),
-      ),
-    ).resolves.toBeUndefined();
-  });
-
-  it("rejects a non-ok tokeninfo response", async () => {
-    await expect(
-      verifyGoogleIdToken(
-        "token",
-        auth({ fetchFn: tokenInfoFetch(validTokenInfo(), false) }),
-      ),
-    ).resolves.toBeUndefined();
-  });
-
-  it("rejects when no client id is configured", async () => {
-    await expect(
-      verifyGoogleIdToken("token", auth({ googleClientId: undefined })),
-    ).resolves.toBeUndefined();
-  });
-});
-
-function makeEnabledApp(fetchFn: typeof fetch) {
-  return createApp(initDatabase(":memory:"), {
-    googleClientId: CLIENT_ID,
-    sessionSecret: SECRET,
-    fetchFn,
-  });
-}
-
-function postGoogle(app: ReturnType<typeof createApp>, body: string) {
-  return app.request("/auth/google", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body,
-  });
-}
-
-describe("enabled login guard", () => {
-  it("redirects unauthenticated page access to /login", async () => {
-    const app = makeEnabledApp(tokenInfoFetch(validTokenInfo()));
+describe("guard (enabled)", () => {
+  it("redirects unauthenticated pages to /login", async () => {
+    const { app } = makeApp();
     const res = await app.request("/");
-
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toContain("/login");
   });
 
-  it("returns 401 JSON for unauthenticated API access", async () => {
-    const app = makeEnabledApp(tokenInfoFetch(validTokenInfo()));
+  it("returns 401 JSON for unauthenticated API", async () => {
+    const { app } = makeApp();
     const res = await app.request("/api/patients");
-
     expect(res.status).toBe(401);
-    await expect(res.json()).resolves.toEqual({
+    await expect(res.json()).resolves.toMatchObject({
       success: false,
-      error: { code: "UNAUTHORIZED", message: "로그인이 필요합니다." },
+      error: { code: "UNAUTHORIZED" },
     });
   });
 
-  it("passes static CSS through the guard", async () => {
-    const app = makeEnabledApp(tokenInfoFetch(validTokenInfo()));
+  it("lets static assets through", async () => {
+    const { app } = makeApp();
     const res = await app.request("/style.css");
-
     expect(res.status).toBe(200);
   });
 
-  it("renders the Google login page", async () => {
-    const app = makeEnabledApp(tokenInfoFetch(validTokenInfo()));
-    const res = await app.request("/login");
-
-    expect(res.status).toBe(200);
-    const html = await res.text();
-    expect(html).toContain("<title>로그인 | Agent Clinic</title>");
-    expect(html).toContain("accounts.google.com/gsi/client");
-    expect(html).toContain(CLIENT_ID);
-  });
-
-  it("renders the Google signup page without redirecting to login", async () => {
-    const app = makeEnabledApp(tokenInfoFetch(validTokenInfo()));
-    const res = await app.request("/signup");
-
-    expect(res.status).toBe(200);
-    const html = await res.text();
-    expect(html).toContain("<title>회원가입 | Agent Clinic</title>");
-    expect(html).toContain("구글 계정으로 회원가입합니다");
-    expect(html).toContain("비밀번호를 새로 만들지 않으며");
-    expect(html).toContain("처음 로그인하면 자동으로 회원가입됩니다.");
-    expect(html).toContain("accounts.google.com/gsi/client");
-    expect(html).toContain(CLIENT_ID);
+  it("rejects a legacy google-era cookie without userId", async () => {
+    const { app } = makeApp();
+    const payload = Buffer.from(
+      JSON.stringify({ sub: "g123", email: EMAIL, exp: 4102444800 }),
+    ).toString("base64url");
+    const sig = createHmac("sha256", SECRET).update(payload).digest("base64url");
+    const res = await app.request("/", {
+      headers: { cookie: `session=${payload}.${sig}` },
+    });
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toContain("/login");
   });
 });
 
-describe("enabled login flow", () => {
-  it("issues a session cookie for a valid credential and admits the user", async () => {
-    const app = makeEnabledApp(tokenInfoFetch(validTokenInfo()));
-
-    const login = await postGoogle(app, JSON.stringify({ credential: "token" }));
-    expect(login.status).toBe(200);
-    await expect(login.json()).resolves.toEqual({
-      success: true,
-      data: { email: USER.email, userId: 1, isNewUser: true },
-    });
-
-    const setCookie = login.headers.get("set-cookie") ?? "";
-    expect(setCookie).toContain("session=");
-    expect(setCookie).toContain("HttpOnly");
-    const cookiePair = setCookie.split(";")[0] ?? "";
-
-    const home = await app.request("/", { headers: { cookie: cookiePair } });
-    expect(home.status).toBe(200);
-    await expect(home.text()).resolves.toContain(USER.email);
+describe("login and signup forms", () => {
+  it("renders the login form", async () => {
+    const { app } = makeApp();
+    const res = await app.request("/login");
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('action="/auth/login"');
+    expect(html).toContain('type="email"');
+    expect(html).toContain('type="password"');
+    expect(html).toContain('href="/signup"');
   });
 
-  it("rejects an invalid credential with 401", async () => {
-    const app = makeEnabledApp(
-      tokenInfoFetch({ ...validTokenInfo(), aud: "another-client" }),
-    );
+  it("renders the signup form", async () => {
+    const { app } = makeApp();
+    const res = await app.request("/signup");
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('action="/auth/signup"');
+    expect(html).toContain("비밀번호는 8자 이상");
+    expect(html).toContain('href="/login"');
+  });
+});
 
-    const res = await postGoogle(app, JSON.stringify({ credential: "token" }));
-
-    expect(res.status).toBe(401);
-    await expect(res.json()).resolves.toEqual({
-      success: false,
-      error: {
-        code: "INVALID_GOOGLE_TOKEN",
-        message: "구글 토큰 검증에 실패했습니다.",
-      },
+describe("signup", () => {
+  it("creates the account, logs in, and redirects to /account", async () => {
+    const { db, app } = makeApp();
+    const res = await postForm(app, "/auth/signup", {
+      email: EMAIL,
+      password: PASSWORD,
     });
-    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/account");
+
+    const cookie = cookieFrom(res);
+    expect(cookie).toContain("session=");
+    const account = await app.request("/account", { headers: { cookie } });
+    expect(account.status).toBe(200);
+    const html = await account.text();
+    expect(html).toContain(EMAIL);
+    expect(html).toContain("가입일");
+
+    const row = getUserByEmail(db, EMAIL);
+    expect(row?.passwordHash).not.toBeNull();
+    expect(row?.passwordHash).not.toBe(PASSWORD);
+    expect(verifyPassword(PASSWORD, row?.passwordSalt ?? null, row?.passwordHash ?? null)).toBe(true);
   });
 
-  it("rejects a malformed JSON body with 400", async () => {
-    const app = makeEnabledApp(tokenInfoFetch(validTokenInfo()));
-
-    const res = await postGoogle(app, "not json");
-
+  it("rejects an invalid email and keeps the input", async () => {
+    const { app } = makeApp();
+    const res = await postForm(app, "/auth/signup", {
+      email: "not-an-email",
+      password: PASSWORD,
+    });
     expect(res.status).toBe(400);
-    const body = (await res.json()) as { error: { code: string } };
-    expect(body.error.code).toBe("INVALID_REQUEST");
+    const html = await res.text();
+    expect(html).toContain("이메일 형식이 올바르지 않습니다.");
+    expect(html).toContain('value="not-an-email"');
   });
 
-  it("clears the session cookie on logout", async () => {
-    const app = makeEnabledApp(tokenInfoFetch(validTokenInfo()));
-    const token = createSessionToken(USER, SECRET);
-
-    const res = await app.request("/auth/logout", {
-      method: "POST",
-      headers: { cookie: `session=${token}` },
+  it("rejects a short password", async () => {
+    const { app } = makeApp();
+    const res = await postForm(app, "/auth/signup", {
+      email: EMAIL,
+      password: "short",
     });
+    expect(res.status).toBe(400);
+    await expect(res.text()).resolves.toContain(
+      "비밀번호는 8자 이상이어야 합니다.",
+    );
+  });
 
+  it("rejects a duplicate email", async () => {
+    const { app } = makeApp();
+    await postForm(app, "/auth/signup", { email: EMAIL, password: PASSWORD });
+    const res = await postForm(app, "/auth/signup", {
+      email: EMAIL,
+      password: PASSWORD,
+    });
+    expect(res.status).toBe(400);
+    await expect(res.text()).resolves.toContain("이미 가입된 이메일입니다.");
+  });
+
+  it("normalizes email case so login works with lowercase", async () => {
+    const { app } = makeApp();
+    await postForm(app, "/auth/signup", {
+      email: "User@Example.COM",
+      password: PASSWORD,
+    });
+    const res = await postForm(app, "/auth/login", {
+      email: EMAIL,
+      password: PASSWORD,
+    });
+    expect(res.status).toBe(302);
+  });
+});
+
+describe("login", () => {
+  it("logs in, updates lastLoginAt, and redirects to /", async () => {
+    const { db, app } = makeApp();
+    seedUser(db);
+    const res = await postForm(app, "/auth/login", {
+      email: EMAIL,
+      password: PASSWORD,
+    });
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/");
+
+    expect(
+      (getUserByEmail(db, EMAIL)?.lastLoginAt ?? "") >
+        "2026-01-01T00:00:00.000Z",
+    ).toBe(true);
+
+    const home = await app.request("/", {
+      headers: { cookie: cookieFrom(res) },
+    });
+    expect(home.status).toBe(200);
+    await expect(home.text()).resolves.toContain(EMAIL);
+  });
+
+  it("rejects a wrong password generically", async () => {
+    const { db, app } = makeApp();
+    seedUser(db);
+    const res = await postForm(app, "/auth/login", {
+      email: EMAIL,
+      password: "wrong-password",
+    });
+    expect(res.status).toBe(401);
+    await expect(res.text()).resolves.toContain(
+      "이메일 또는 비밀번호가 올바르지 않습니다.",
+    );
+  });
+
+  it("rejects an unknown email with the same message", async () => {
+    const { app } = makeApp();
+    const res = await postForm(app, "/auth/login", {
+      email: "nobody@example.com",
+      password: PASSWORD,
+    });
+    expect(res.status).toBe(401);
+    await expect(res.text()).resolves.toContain(
+      "이메일 또는 비밀번호가 올바르지 않습니다.",
+    );
+  });
+});
+
+describe("logout", () => {
+  it("clears the session cookie and redirects to /login", async () => {
+    const { app } = makeApp();
+    const signup = await postForm(app, "/auth/signup", {
+      email: EMAIL,
+      password: PASSWORD,
+    });
+    const res = await postForm(app, "/auth/logout", {}, cookieFrom(signup));
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toContain("/login");
     expect(res.headers.get("set-cookie")).toContain("Max-Age=0");
   });
 });
 
-describe("google signup and account", () => {
-  function makeEnabledAppWithDb(fetchFn: typeof fetch) {
-    const db = initDatabase(":memory:");
-    const app = createApp(db, {
-      googleClientId: CLIENT_ID,
-      sessionSecret: SECRET,
-      fetchFn,
+describe("account deletion", () => {
+  it("requires the current password and invalidates the old cookie", async () => {
+    const { db, app } = makeApp();
+    seedUser(db);
+    const login = await postForm(app, "/auth/login", {
+      email: EMAIL,
+      password: PASSWORD,
     });
-    return { app, db };
-  }
+    const cookie = cookieFrom(login);
 
-  async function loginCookie(app: ReturnType<typeof createApp>): Promise<string> {
-    const login = await postGoogle(app, JSON.stringify({ credential: "token" }));
-    expect(login.status).toBe(200);
-    const setCookie = login.headers.get("set-cookie") ?? "";
-    return setCookie.split(";")[0] ?? "";
-  }
-
-  it("registers the user on first login and shows the account page", async () => {
-    const { app, db } = makeEnabledAppWithDb(tokenInfoFetch(validTokenInfo()));
-
-    const login = await postGoogle(app, JSON.stringify({ credential: "token" }));
-    await expect(login.json()).resolves.toEqual({
-      success: true,
-      data: { email: USER.email, userId: 1, isNewUser: true },
-    });
-    expect(getUserById(db, 1)).toMatchObject({
-      googleSub: USER.sub,
-      email: USER.email,
-      name: USER.name,
-      picture: PICTURE,
-    });
-
-    const setCookie = login.headers.get("set-cookie") ?? "";
-    const cookiePair = setCookie.split(";")[0] ?? "";
-
-    const account = await app.request("/account", {
-      headers: { cookie: cookiePair },
-    });
-    expect(account.status).toBe(200);
-    const accountHtml = await account.text();
-    expect(accountHtml).toContain("<title>계정 | Agent Clinic</title>");
-    expect(accountHtml).toContain("계정 정보");
-    expect(accountHtml).toContain(USER.email);
-    expect(accountHtml).toContain(USER.name);
-    expect(accountHtml).toContain("회원 탈퇴");
-    db.close();
-  });
-
-  it("shows name, email and avatar in the header after signup", async () => {
-    const { app, db } = makeEnabledAppWithDb(tokenInfoFetch(validTokenInfo()));
-    const cookiePair = await loginCookie(app);
-
-    const home = await app.request("/", { headers: { cookie: cookiePair } });
-    expect(home.status).toBe(200);
-    const html = await home.text();
-    expect(html).toContain(PICTURE);
-    expect(html).toContain(`${USER.name} (${USER.email})`);
-    expect(html).toContain('<a href="/account">계정</a>');
-    db.close();
-  });
-
-  it("updates profile and last login on re-login without creating a new user", async () => {
-    let payload: Record<string, unknown> = validTokenInfo();
-    const fetchFn = (async () =>
-      new Response(JSON.stringify(payload), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      })) as unknown as typeof fetch;
-    const { app, db } = makeEnabledAppWithDb(fetchFn);
-
-    const first = await postGoogle(app, JSON.stringify({ credential: "token" }));
-    const firstBody = (await first.json()) as {
-      data: { userId: number; isNewUser: boolean };
-    };
-    expect(firstBody.data).toEqual({ email: USER.email, userId: 1, isNewUser: true });
-    const afterFirst = getUserById(db, 1);
-    expect(afterFirst).toBeDefined();
-
-    payload = { ...validTokenInfo(), name: "새 이름" };
-    const second = await postGoogle(app, JSON.stringify({ credential: "token" }));
-    const secondBody = (await second.json()) as {
-      data: { userId: number; isNewUser: boolean };
-    };
-    expect(secondBody.data).toEqual({
-      email: USER.email,
-      userId: 1,
-      isNewUser: false,
-    });
-
-    const afterSecond = getUserById(db, 1);
-    expect(afterSecond?.name).toBe("새 이름");
-    expect(afterSecond?.createdAt).toBe(afterFirst?.createdAt);
-    expect((afterSecond?.lastLoginAt ?? "") >= (afterFirst?.lastLoginAt ?? "")).toBe(
-      true,
+    const wrong = await postForm(
+      app,
+      "/account/delete",
+      { password: "wrong-password" },
+      cookie,
     );
-    db.close();
-  });
+    expect(wrong.status).toBe(400);
+    await expect(wrong.text()).resolves.toContain(
+      "비밀번호가 올바르지 않습니다.",
+    );
+    expect(getUserByEmail(db, EMAIL)).toBeDefined();
 
-  it("deletes the account and immediately invalidates the old cookie", async () => {
-    const { app, db } = makeEnabledAppWithDb(tokenInfoFetch(validTokenInfo()));
-    const cookiePair = await loginCookie(app);
-    expect(getUserById(db, 1)).toBeDefined();
+    const deleted = await postForm(
+      app,
+      "/account/delete",
+      { password: PASSWORD },
+      cookie,
+    );
+    expect(deleted.status).toBe(302);
+    expect(getUserByEmail(db, EMAIL)).toBeUndefined();
 
-    const deletion = await app.request("/account/delete", {
-      method: "POST",
-      headers: { cookie: cookiePair },
-    });
-    expect(deletion.status).toBe(302);
-    expect(deletion.headers.get("location")).toContain("/login");
-    expect(deletion.headers.get("set-cookie")).toContain("Max-Age=0");
-    expect(getUserById(db, 1)).toBeUndefined();
-
-    const reused = await app.request("/", { headers: { cookie: cookiePair } });
+    const reused = await app.request("/account", { headers: { cookie } });
     expect(reused.status).toBe(302);
-    expect(reused.headers.get("location")).toContain("/login");
-    db.close();
-  });
-
-  it("redirects unauthenticated /account access to /login", async () => {
-    const { app, db } = makeEnabledAppWithDb(tokenInfoFetch(validTokenInfo()));
-
-    const res = await app.request("/account");
-    expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toContain("/login");
-    db.close();
-  });
-
-  it("rejects a pre-Phase-13 cookie without userId", async () => {
-    const { app, db } = makeEnabledAppWithDb(tokenInfoFetch(validTokenInfo()));
-    const token = createSessionToken(USER, SECRET);
-
-    const res = await app.request("/", {
-      headers: { cookie: `session=${token}` },
-    });
-    expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toContain("/login");
-    db.close();
   });
 });
 
-describe("disabled login (local mode)", () => {
-  function makeDisabledApp() {
-    return createApp(initDatabase(":memory:"), { sessionSecret: SECRET });
-  }
+describe("disabled (no session secret)", () => {
+  it("keeps the app open and renders forms, but rejects auth posts", async () => {
+    const { app } = makeApp({});
+    expect((await app.request("/")).status).toBe(200);
 
-  it("keeps the app open when no client id is configured", async () => {
-    const app = makeDisabledApp();
-    const res = await app.request("/");
+    const login = await app.request("/login");
+    expect(login.status).toBe(200);
+    await expect(login.text()).resolves.toContain('action="/auth/login"');
 
-    expect(res.status).toBe(200);
-    const html = await res.text();
-    expect(html).toContain('<a href="/login">로그인</a>');
-    expect(html).toContain('<a href="/signup">회원가입</a>');
-  });
+    const loginPost = await postForm(app, "/auth/login", {
+      email: EMAIL,
+      password: PASSWORD,
+    });
+    expect(loginPost.status).toBe(503);
+    await expect(loginPost.text()).resolves.toContain(
+      "로그인이 설정되지 않았습니다.",
+    );
 
-  it("shows a 503 guidance page on /login", async () => {
-    const app = makeDisabledApp();
-    const res = await app.request("/login");
+    const signupPost = await postForm(app, "/auth/signup", {
+      email: EMAIL,
+      password: PASSWORD,
+    });
+    expect(signupPost.status).toBe(503);
 
-    expect(res.status).toBe(503);
-    await expect(res.text()).resolves.toContain("GOOGLE_CLIENT_ID");
-  });
-
-  it("rejects google login posts with 503", async () => {
-    const app = makeDisabledApp();
-
-    const res = await postGoogle(app, JSON.stringify({ credential: "token" }));
-
-    expect(res.status).toBe(503);
-    const body = (await res.json()) as { error: { code: string } };
-    expect(body.error.code).toBe("LOGIN_NOT_CONFIGURED");
-  });
-
-  it("also disables login when nothing is configured", async () => {
-    const app = createApp(initDatabase(":memory:"));
-    const res = await app.request("/login");
-
-    expect(res.status).toBe(503);
-  });
-
-  it("shows a 503 guidance page on /account", async () => {
-    const app = makeDisabledApp();
-    const res = await app.request("/account");
-
-    expect(res.status).toBe(503);
-    await expect(res.text()).resolves.toContain("GOOGLE_CLIENT_ID");
-  });
-
-  it("shows a 503 guidance page on /signup", async () => {
-    const app = makeDisabledApp();
-    const res = await app.request("/signup");
-
-    expect(res.status).toBe(503);
-    await expect(res.text()).resolves.toContain("GOOGLE_CLIENT_ID");
+    expect((await app.request("/account")).status).toBe(503);
   });
 });
