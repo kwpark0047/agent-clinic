@@ -1,10 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 import { initDatabase, insertPatient } from "./db.ts";
 import { filterPatientsBySeverity, type Patient } from "./routes/patients.ts";
 
-const db = initDatabase(":memory:");
-const app = createApp(db);
+let db: ReturnType<typeof initDatabase>;
+let app: ReturnType<typeof createApp>;
+
+beforeEach(() => {
+  db = initDatabase(":memory:");
+  app = createApp(db);
+});
 
 const patients: Patient[] = [
   {
