@@ -86,7 +86,7 @@
 
 ## E. 문서·이력
 
-- [ ] **E1.** `specs/roadmap.md`의 Phase 3 항목이 실제 구현과 일치한다.
+- [x] **E1.** `specs/roadmap.md`의 Phase 3 항목이 실제 구현과 일치한다.
 - [x] **E2.** 커밋 메시지가 Conventional Commits 형식을 따른다.
 - [x] **E3.** 변경 파일이 `specs/phase-3-db-connection/`, `src/db.ts`,
   `src/db.test.ts`, `src/routes/patients.ts`, `src/app.ts`, `src/server.ts`,
@@ -148,7 +148,7 @@ A~C, E, F의 필수 항목이 모두 체크되고, `typecheck` 에러 0건,
 | C3 | 통과 | `SEV400 400` |
 | C4 | 통과 | `TABLES patients,prescriptions,sqlite_sequence` |
 | C5 | 통과 | watch 재시작 후에도 테이블 유지, C1과 동일 응답. 행 영속성은 F3 |
-| E1 | 미확인 | roadmap Phase 3 완료 표시 시 체크 |
+| E1 | 통과 | roadmap Phase 3 체크 및 완료 상태 반영 (본 커밋) |
 | E2 | 통과 | `feat:`, `docs:` Conventional Commits |
 | E3 | 통과 | 변경 파일은 Phase 3 스펙·구현 범위에 한정 |
 | F1 | 통과 | `npm test` → 2 files, 17 tests passed, exit 0 |

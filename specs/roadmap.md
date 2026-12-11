@@ -64,10 +64,12 @@
 
 ## Phase 3. DB 연결
 - [x] 저장소 결정: research 검토 후 `node:sqlite` 채택 확정 ([sqlite-migration.md](research/sqlite-migration.md))
-- [ ] `src/db.ts`에서 `node:sqlite` `DatabaseSync` 초기화 (`data/clinic.db`)
-- [ ] `patients`, `prescriptions` 테이블 생성 (없으면 생성)
-- [ ] 서버 시작 시 초기화 실행
+- [x] `src/db.ts`에서 `node:sqlite` `DatabaseSync` 초기화 (`data/clinic.db`)
+- [x] `patients`, `prescriptions` 테이블 생성 (없으면 생성)
+- [x] 서버 시작 시 초기화 실행
 - 완료 기준: 서버 재시작 후에도 DB 파일과 테이블이 유지된다.
+- 검증: `specs/phase-3-db-connection/validation.md`의 A~C·E·F 전체 통과 (UI 변경 없어 D 없음).
+- **상태: 완료 (2026-12-11)** — 임시 파일 재개방 테스트로 행 영속성 검증.
 
 ## Phase 4. 증상 상수
 - [ ] `src/symptoms.ts`에 증상 5종 정의 (id, 표시 이름, 설명)
