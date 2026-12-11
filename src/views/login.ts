@@ -55,7 +55,7 @@ export function loginPage(clientId: string | undefined, user?: LayoutUser): stri
           <li><code>GOOGLE_CLIENT_ID</code>: Google Cloud Console의 OAuth 클라이언트 ID</li>
           <li><code>SESSION_SECRET</code>: 세션 쿠키 서명 키 (서버 기동 시 필수)</li>
         </ul>
-        <p>설정 예시는 <code>.env.example</code>을 참고하세요. 설정하지 않으면 앱은 기존 로컬 모드로 동작합니다.</p>
+        <p><code>.env.example</code>을 복사해 <code>.env</code>를 만든 뒤 값을 채우고 서버를 재실행하면 자동으로 불러옵니다. 설정하지 않으면 앱은 기존 로컬 모드로 동작합니다.</p>
       </article>`
       : `      <article>
         <h1>로그인</h1>
