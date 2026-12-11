@@ -4,6 +4,8 @@ export type SessionUser = {
   sub: string;
   email: string;
   name: string;
+  picture?: string;
+  userId?: number;
 };
 
 export type AuthConfig = {
@@ -28,7 +30,9 @@ type TokenInfo = {
   exp?: unknown;
   sub?: unknown;
   email?: unknown;
+  email_verified?: unknown;
   name?: unknown;
+  picture?: unknown;
 };
 
 function parseExpirySeconds(exp: unknown): number | undefined {
@@ -44,7 +48,7 @@ function parseExpirySeconds(exp: unknown): number | undefined {
 
 /**
  * Google ID 토큰을 tokeninfo 엔드포인트로 검증한다.
- * 발급자·aud·만료·sub·email을 모두 확인하고, 어긋나면 undefined를 반환한다.
+ * 발급자·aud·만료·sub·email·email_verified를 모두 확인하고, 어긋나면 undefined를 반환한다.
  */
 export async function verifyGoogleIdToken(
   idToken: string,
@@ -89,11 +93,17 @@ export async function verifyGoogleIdToken(
   if (typeof info.email !== "string" || info.email === "") {
     return undefined;
   }
+  if (info.email_verified !== true && info.email_verified !== "true") {
+    return undefined;
+  }
 
   return {
     sub: info.sub,
     email: info.email,
     name: typeof info.name === "string" && info.name !== "" ? info.name : info.email,
+    ...(typeof info.picture === "string" && info.picture !== ""
+      ? { picture: info.picture }
+      : {}),
   };
 }
 
@@ -108,8 +118,13 @@ export function createSessionToken(
   user: SessionUser,
   secret: string,
   nowSec: number = Math.floor(Date.now() / 1000),
+  userId?: number,
 ): string {
-  const payload: SessionPayload = { ...user, exp: nowSec + SESSION_TTL_SECONDS };
+  const payload: SessionPayload = {
+    ...user,
+    ...(userId === undefined ? {} : { userId }),
+    exp: nowSec + SESSION_TTL_SECONDS,
+  };
   const payloadBase64 = Buffer.from(JSON.stringify(payload), "utf8").toString(
     "base64url",
   );
@@ -175,6 +190,14 @@ export function readSessionUser(
     sub: parsed.sub,
     email: parsed.email,
     name: typeof parsed.name === "string" && parsed.name !== "" ? parsed.name : parsed.email,
+    ...(typeof parsed.picture === "string" && parsed.picture !== ""
+      ? { picture: parsed.picture }
+      : {}),
+    ...(typeof parsed.userId === "number" &&
+    Number.isSafeInteger(parsed.userId) &&
+    parsed.userId > 0
+      ? { userId: parsed.userId }
+      : {}),
   };
 }
 

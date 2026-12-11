@@ -1,10 +1,11 @@
-import { layout } from "./layout.ts";
+import { layout, type LayoutUser } from "./layout.ts";
 
 /**
  * 로그인 화면. Client ID가 있으면 Google 버튼을, 없으면 설정 안내를 보인다.
  * GIS 스크립트는 이 페이지에서만 외부 로드한다 (tech-stack 예외 기록 참조).
+ * 첫 로그인(회원가입 완료)이면 계정 페이지로, 재로그인이면 홈으로 이동한다.
  */
-export function loginPage(clientId: string | undefined, userEmail?: string): string {
+export function loginPage(clientId: string | undefined, user?: LayoutUser): string {
   const content =
     clientId === undefined
       ? `      <article>
@@ -19,6 +20,7 @@ export function loginPage(clientId: string | undefined, userEmail?: string): str
       : `      <article>
         <h1>로그인</h1>
         <p>구글 계정으로 로그인하면 환자 접수부터 처방 기록까지 이용할 수 있습니다.</p>
+        <p>처음 로그인하면 자동으로 회원가입됩니다.</p>
         <div id="google-signin"></div>
       </article>
       <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -33,7 +35,15 @@ window.addEventListener("load", function () {
         body: JSON.stringify({ credential: response.credential }),
       })
         .then(function (res) {
-          window.location.href = res.ok ? "/" : "/login";
+          if (!res.ok) {
+            window.location.href = "/login";
+            return;
+          }
+          return res.json().catch(function () { return undefined; });
+        })
+        .then(function (data) {
+          var isNewUser = data && data.data && data.data.isNewUser === true;
+          window.location.href = isNewUser ? "/account" : "/";
         })
         .catch(function () {
           window.location.href = "/login";
@@ -56,6 +66,6 @@ ${content}
   return layout({
     title: "로그인 | Agent Clinic",
     body,
-    userEmail,
+    user,
   });
 }

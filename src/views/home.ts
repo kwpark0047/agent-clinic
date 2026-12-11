@@ -1,9 +1,9 @@
 import { SEVERITY_LABELS, type Patient } from "../routes/patients.ts";
 import { getSymptom } from "../symptoms.ts";
 import { escapeHtml } from "./escape.ts";
-import { layout } from "./layout.ts";
+import { layout, type LayoutUser } from "./layout.ts";
 
-export function homePage(patients: readonly Patient[], userEmail?: string): string {
+export function homePage(patients: readonly Patient[], user?: LayoutUser): string {
   const listHtml =
     patients.length === 0
       ? `        <article>
@@ -41,5 +41,5 @@ ${patients
 ${listHtml}
       </section>`;
 
-  return layout({ title: "Agent Clinic", body, userEmail });
+  return layout({ title: "Agent Clinic", body, user });
 }
