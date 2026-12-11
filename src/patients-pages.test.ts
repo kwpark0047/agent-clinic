@@ -1,0 +1,136 @@
+import { describe, expect, it } from "vitest";
+import { createApp } from "./app.ts";
+import { initDatabase, listPatients } from "./db.ts";
+import { escapeHtml } from "./views/escape.ts";
+
+function makeApp() {
+  const db = initDatabase(":memory:");
+  return { db, app: createApp(db) };
+}
+
+function postForm(app: ReturnType<typeof createApp>, body: Record<string, string>) {
+  return app.request("/patients", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(body).toString(),
+  });
+}
+
+describe("GET /patients/new", () => {
+  it("renders the intake form with symptom and severity options", async () => {
+    const { app } = makeApp();
+
+    const res = await app.request("/patients/new");
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/html");
+    const html = await res.text();
+    expect(html).toContain("<title>환자 접수 | Agent Clinic</title>");
+    expect(html).toContain('action="/patients"');
+    expect(html).toContain('name="name"');
+    expect(html).toContain('name="model"');
+    expect(html).toContain('name="symptom"');
+    expect(html).toContain('name="severity"');
+    expect(html).toContain('value="hallucination"');
+    expect(html).toContain("할루시네이션");
+    expect(html).toContain('value="critical"');
+  });
+});
+
+describe("POST /patients", () => {
+  it("saves a valid patient and redirects to its detail path", async () => {
+    const { app, db } = makeApp();
+
+    const res = await postForm(app, {
+      name: "  test-agent  ",
+      model: "model-a",
+      symptom: "context-rot",
+      severity: "high",
+    });
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/patients/1");
+
+    const patients = listPatients(db);
+    expect(patients).toHaveLength(1);
+    expect(patients[0]).toMatchObject({
+      id: 1,
+      name: "test-agent",
+      model: "model-a",
+      symptom: "context-rot",
+      severity: "high",
+    });
+    expect(patients[0]?.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it("rejects an empty name with 400 and retains the model input", async () => {
+    const { app, db } = makeApp();
+
+    const res = await postForm(app, {
+      name: "   ",
+      model: "model-kept",
+      symptom: "hallucination",
+      severity: "low",
+    });
+
+    expect(res.status).toBe(400);
+    const html = await res.text();
+    expect(html).toContain("이름을 입력해 주세요.");
+    expect(html).toContain('value="model-kept"');
+    expect(listPatients(db)).toEqual([]);
+  });
+
+  it("rejects an undefined symptom with 400", async () => {
+    const { app, db } = makeApp();
+
+    const res = await postForm(app, {
+      name: "agent",
+      model: "model-a",
+      symptom: "not-a-symptom",
+      severity: "low",
+    });
+
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain("증상을 선택해 주세요.");
+    expect(listPatients(db)).toEqual([]);
+  });
+
+  it("rejects an undefined severity with 400", async () => {
+    const { app, db } = makeApp();
+
+    const res = await postForm(app, {
+      name: "agent",
+      model: "model-a",
+      symptom: "hallucination",
+      severity: "extreme",
+    });
+
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain("심각도를 선택해 주세요.");
+    expect(listPatients(db)).toEqual([]);
+  });
+
+  it("escapes user input in the re-rendered form", async () => {
+    const { app } = makeApp();
+
+    const res = await postForm(app, {
+      name: "<script>alert(1)</script>",
+      model: "",
+      symptom: "hallucination",
+      severity: "low",
+    });
+
+    expect(res.status).toBe(400);
+    const html = await res.text();
+    expect(html).not.toContain("<script>alert(1)</script>");
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+  });
+});
+
+describe("escapeHtml", () => {
+  it("escapes the five HTML special characters", () => {
+    expect(escapeHtml(`<a href="x">'&'`)).toBe(
+      "&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;",
+    );
+  });
+});

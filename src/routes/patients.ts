@@ -7,6 +7,13 @@ export const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 
 export type PatientSeverity = (typeof SEVERITIES)[number];
 
+export const SEVERITY_LABELS: Record<PatientSeverity, string> = {
+  critical: "심각",
+  high: "높음",
+  medium: "보통",
+  low: "낮음",
+};
+
 export type Patient = {
   id: number;
   name: string;
