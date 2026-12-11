@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { Patient, PatientSeverity } from "./routes/patients.ts";
+import type { SymptomId } from "./symptoms.ts";
 
 export const DEFAULT_DB_PATH = "data/clinic.db";
 
@@ -54,7 +55,7 @@ type PatientRow = {
   id: number;
   name: string;
   model: string;
-  symptom: string;
+  symptom: SymptomId;
   severity: PatientSeverity;
   created_at: string;
 };

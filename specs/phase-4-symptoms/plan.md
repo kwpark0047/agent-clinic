@@ -2,9 +2,9 @@
 
 ## Step 1. 증상 상수 모듈 작성
 
-- [ ] `src/symptoms.ts`에 증상 5종(`id`, `name`, `description`) 배열 상수 정의
-- [ ] `SymptomId`, `Symptom` 타입 도출
-- [ ] `isSymptomId`, `getSymptom` 헬퍼 구현
+- [x] `src/symptoms.ts`에 증상 5종(`id`, `name`, `description`) 배열 상수 정의
+- [x] `SymptomId`, `Symptom` 타입 도출
+- [x] `isSymptomId`, `getSymptom` 헬퍼 구현
 
 **검증**
 
@@ -16,9 +16,9 @@ npm run typecheck
 
 ## Step 2. Patient 타입 연결
 
-- [ ] `src/routes/patients.ts`의 `Patient.symptom`을 `SymptomId`로 변경
-- [ ] `src/db.ts` 행 타입의 `symptom`을 `SymptomId`로 맞추고 매핑 유지
-- [ ] `specs/glossary.md`의 id 확정 문구 갱신
+- [x] `src/routes/patients.ts`의 `Patient.symptom`을 `SymptomId`로 변경
+- [x] `src/db.ts` 행 타입의 `symptom`을 `SymptomId`로 맞추고 매핑 유지
+- [x] `specs/glossary.md`의 id 확정 문구 갱신
 
 **검증**
 
@@ -31,7 +31,7 @@ npm test
 
 ## Step 3. 증상 테스트 작성
 
-- [ ] `src/symptoms.test.ts`에 5종·고유성·헬퍼 테스트 추가
+- [x] `src/symptoms.test.ts`에 5종·고유성·헬퍼 테스트 추가
 
 **검증**
 
@@ -49,6 +49,6 @@ Step 1 이후에 실행한다.
 
 ## 진행 상태
 
-- [ ] Step 1. 증상 상수 모듈 작성
-- [ ] Step 2. Patient 타입 연결
-- [ ] Step 3. 증상 테스트 작성
+- [x] Step 1. 증상 상수 모듈 작성
+- [x] Step 2. Patient 타입 연결
+- [x] Step 3. 증상 테스트 작성
