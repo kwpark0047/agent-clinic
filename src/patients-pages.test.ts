@@ -185,3 +185,74 @@ describe("GET / patient list", () => {
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
   });
 });
+
+describe("GET /patients/:id", () => {
+  it("shows the detail page for an existing patient", async () => {
+    const { app } = makeApp();
+    const created = await postForm(app, {
+      name: "detail-agent",
+      model: "model-x",
+      symptom: "memory-loss",
+      severity: "critical",
+    });
+    const location = created.headers.get("location");
+    expect(location).toBe("/patients/1");
+
+    const res = await app.request(location ?? "/patients/1");
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/html");
+    const html = await res.text();
+    expect(html).toContain("<title>detail-agent | Agent Clinic</title>");
+    expect(html).toContain("<h1>detail-agent</h1>");
+    expect(html).toContain("model-x");
+    expect(html).toContain("기억 상실");
+    expect(html).toContain("이전에 알던 정보나 지시를 잊는 현상");
+    expect(html).toContain("심각");
+    expect(html).toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect(html).toContain('href="/"');
+  });
+
+  it("returns the 404 page for a missing patient id", async () => {
+    const { app } = makeApp();
+
+    const res = await app.request("/patients/999999");
+
+    expect(res.status).toBe(404);
+    expect(res.headers.get("content-type")).toContain("text/html");
+    const html = await res.text();
+    expect(html).toContain("<title>404 | Agent Clinic</title>");
+    expect(html).toContain("페이지를 찾을 수 없습니다.");
+  });
+
+  it.each(["abc", "0", "-1", "1.5"])(
+    "returns the 404 page for an invalid id %s",
+    async (id) => {
+      const { app } = makeApp();
+
+      const res = await app.request(`/patients/${id}`);
+
+      expect(res.status).toBe(404);
+      expect(await res.text()).toContain("페이지를 찾을 수 없습니다.");
+    },
+  );
+
+  it("escapes patient data in the detail page body and title", async () => {
+    const { app } = makeApp();
+    await postForm(app, {
+      name: "<script>alert(1)</script>",
+      model: "<b>model</b>",
+      symptom: "hallucination",
+      severity: "low",
+    });
+
+    const res = await app.request("/patients/1");
+    const html = await res.text();
+
+    expect(res.status).toBe(200);
+    expect(html).not.toContain("<script>alert(1)</script>");
+    expect(html).not.toContain("<b>model</b>");
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(html).toContain("&lt;b&gt;model&lt;/b&gt;");
+  });
+});

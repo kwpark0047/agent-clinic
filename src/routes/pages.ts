@@ -1,13 +1,23 @@
 import type { DatabaseSync } from "node:sqlite";
 import { Hono } from "hono";
-import { insertPatient } from "../db.ts";
+import { getPatientById, insertPatient } from "../db.ts";
 import { isSymptomId } from "../symptoms.ts";
+import { notFoundPage } from "../views/not-found.ts";
 import { intakeFormPage, type IntakeFormValues } from "../views/patient-form.ts";
+import { patientDetailPage } from "../views/patient-detail.ts";
 import { isPatientSeverity } from "./patients.ts";
 
 function textField(body: Record<string, string | File>, name: string): string {
   const value = body[name];
   return typeof value === "string" ? value.trim() : "";
+}
+
+export function parsePatientId(raw: string): number | undefined {
+  if (!/^\d+$/.test(raw)) {
+    return undefined;
+  }
+  const id = Number(raw);
+  return Number.isSafeInteger(id) && id > 0 ? id : undefined;
 }
 
 export function validateIntakeForm(values: IntakeFormValues): string | undefined {
@@ -58,6 +68,17 @@ export function createPagesRoute(db: DatabaseSync): Hono {
     });
 
     return c.redirect(`/patients/${id}`, 302);
+  });
+
+  pagesRoute.get("/patients/:id", (c) => {
+    const id = parsePatientId(c.req.param("id"));
+    const patient = id === undefined ? undefined : getPatientById(db, id);
+
+    if (patient === undefined) {
+      return c.html(notFoundPage(), 404);
+    }
+
+    return c.html(patientDetailPage(patient));
   });
 
   return pagesRoute;

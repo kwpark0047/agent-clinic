@@ -60,6 +60,17 @@ type PatientRow = {
   created_at: string;
 };
 
+function toPatient(row: PatientRow): Patient {
+  return {
+    id: row.id,
+    name: row.name,
+    model: row.model,
+    symptom: row.symptom,
+    severity: row.severity,
+    createdAt: row.created_at,
+  };
+}
+
 export function listPatients(db: DatabaseSync): Patient[] {
   const rows = db
     .prepare(
@@ -67,12 +78,15 @@ export function listPatients(db: DatabaseSync): Patient[] {
     )
     .all() as unknown as PatientRow[];
 
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    model: row.model,
-    symptom: row.symptom,
-    severity: row.severity,
-    createdAt: row.created_at,
-  }));
+  return rows.map(toPatient);
+}
+
+export function getPatientById(db: DatabaseSync, id: number): Patient | undefined {
+  const row = db
+    .prepare(
+      "SELECT id, name, model, symptom, severity, created_at FROM patients WHERE id = ?",
+    )
+    .get(id) as unknown as PatientRow | undefined;
+
+  return row === undefined ? undefined : toPatient(row);
 }
