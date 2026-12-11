@@ -1,4 +1,59 @@
-/* Agent Clinic custom styles — minimal complement to Pico CSS (see .opencode/skills/design/SKILL.md) */
+/* Agent Clinic custom styles — minimal complement to Pico CSS.
+   Design tokens and rules live here only (see specs/frontend-design-enhancement/). */
+
+:root:not([data-theme="dark"]) {
+  --pico-primary: #0f766e;
+  --pico-primary-background: #0f766e;
+  --pico-primary-border: #0f766e;
+  --pico-primary-hover: #115e59;
+  --pico-primary-hover-background: #115e59;
+  --pico-primary-hover-border: #115e59;
+  --pico-primary-focus: rgba(15, 118, 110, 0.25);
+  --pico-primary-underline: rgba(15, 118, 110, 0.5);
+}
+
+body > header {
+  border-bottom: 1px solid var(--pico-muted-border-color, #d8dee9);
+  margin-bottom: 1.5rem;
+}
+
+.logo-mark {
+  position: relative;
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.35em;
+  border-radius: 2px;
+  background-color: var(--pico-primary-background);
+  vertical-align: -0.05em;
+}
+
+.logo-mark::before,
+.logo-mark::after {
+  content: "";
+  position: absolute;
+  background-color: #ffffff;
+}
+
+.logo-mark::before {
+  left: 50%;
+  top: 15%;
+  width: 22%;
+  height: 70%;
+  transform: translateX(-50%);
+}
+
+.logo-mark::after {
+  top: 50%;
+  left: 15%;
+  width: 70%;
+  height: 22%;
+  transform: translateY(-50%);
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
 
 .severity {
   display: inline-block;
@@ -28,9 +83,23 @@
   background-color: #15803d;
 }
 
+.prescription-item {
+  border-left: 3px solid var(--pico-primary-background);
+  margin-bottom: 1rem;
+}
+
+.error-code {
+  color: var(--pico-primary-background);
+}
+
 .site-footer {
   margin-top: 2rem;
   text-align: center;
   color: #6b7280;
   font-size: 0.9em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--pico-primary-background);
+  outline-offset: 2px;
 }

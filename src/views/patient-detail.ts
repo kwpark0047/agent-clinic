@@ -29,7 +29,7 @@ export function patientDetailPage(
       : prescriptions
           .map(
             (prescription) =>
-              `        <article><p>${escapeHtml(prescription.content)}</p><p><time datetime="${escapeHtml(prescription.createdAt)}">${escapeHtml(prescription.createdAt.slice(0, 10))}</time></p></article>`,
+              `        <article class="prescription-item"><p>${escapeHtml(prescription.content)}</p><p><time datetime="${escapeHtml(prescription.createdAt)}">${escapeHtml(prescription.createdAt.slice(0, 10))}</time></p></article>`,
           )
           .join("\n");
 

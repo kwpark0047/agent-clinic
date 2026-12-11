@@ -7,13 +7,13 @@
 
 ## A. 환경·정적 검사
 
-- [ ] **A1. Node 버전**
+- [x] **A1. Node 버전**
   ```sh
   node -v
   ```
   기대: `v24` 이상.
 
-- [ ] **A2. 타입 검사**
+- [x] **A2. 타입 검사**
   ```sh
   npm run typecheck
   ```
@@ -21,7 +21,7 @@
 
 ## B. 서버 기동
 
-- [ ] **B1. 개발 서버**
+- [x] **B1. 개발 서버**
   ```sh
   curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3000/
   curl -s -o /dev/null -w "%{http_code} %{content_type}\n" http://localhost:3000/style.css
@@ -31,25 +31,25 @@
 
 ## C. 화면 계약
 
-- [ ] **C1. 공통 레이아웃**
+- [x] **C1. 공통 레이아웃**
   ```sh
   curl -s http://localhost:3000/ | grep -E "logo-mark|site-footer|style.css"
   ```
   기대: 브랜드 십자 마크, 푸터, 스타일 링크 출력.
 
-- [ ] **C2. 홈 빈 상태**
+- [x] **C2. 홈 빈 상태**
   ```sh
   curl -s http://localhost:3000/ | grep -E "아직 등록된 환자가 없습니다|환자 접수하기|상세 확인|처방 기록"
   ```
   기대: 기존 빈 상태 문구, CTA, 흐름 순서 목록 항목 출력 (실DB가 비어 있을 때).
 
-- [ ] **C3. 접수 폼 그룹**
+- [x] **C3. 접수 폼 그룹**
   ```sh
   curl -s http://localhost:3000/patients/new | grep -E "환자 정보|증상·심각도|aria-describedby"
   ```
   기대: fieldset 그룹 제목과 도움말 연결 출력.
 
-- [ ] **C4. 404 페이지**
+- [x] **C4. 404 페이지**
   ```sh
   curl -s http://localhost:3000/no-such-page | grep -E "error-code|페이지를 찾을 수 없습니다"
   ```
@@ -57,20 +57,20 @@
 
 ## E. 문서·이력
 
-- [ ] **E1.** 라우트·DB·API 계약 파일(`src/routes/`, `src/db.ts`)이 변경되지 않았다.
-- [ ] **E2.** 변경 범위가 `specs/frontend-design-enhancement/`, `public/style.css`,
+- [x] **E1.** 라우트·DB·API 계약 파일(`src/routes/`, `src/db.ts`)이 변경되지 않았다.
+- [x] **E2.** 변경 범위가 `specs/frontend-design-enhancement/`, `public/style.css`,
       `src/views/`, 관련 테스트 파일에 한정된다.
-- [ ] **E3.** 커밋 메시지가 Conventional Commits 형식을 따른다.
+- [x] **E3.** 커밋 메시지가 Conventional Commits 형식을 따른다.
 
 ## F. Vitest 단위·통합 테스트
 
-- [ ] **F1. 테스트 실행**
+- [x] **F1. 테스트 실행**
   ```sh
   npm test
   ```
   기대: 전체 테스트 통과, exit code 0.
 
-- [ ] **F2. 디자인 요소 테스트**
+- [x] **F2. 디자인 요소 테스트**
   `/style.css` 서빙과 토큰, 홈 순서 목록, 폼 그룹, 상세 타임라인 클래스를
   검증하는 테스트가 통과한다.
 
@@ -88,5 +88,21 @@
 A~C, E, F의 필수 항목이 모두 체크되어야 한다.
 확인하지 못한 항목이 있으면 완료로 보고하지 않고 미해결로 남긴다.
 
-## 실행 결과
-(작성 시점: 미실행)
+## 실행 결과 (2026-12-11)
+
+포트 3000은 다른 프로젝트가 사용 중이어서 검증은 `PORT=3100` 개발 서버에서 수행했다.
+
+| 항목 | 결과 | 근거 |
+| --- | --- | --- |
+| A1 | 통과 | `node -v` → v26.15.0 |
+| A2 | 통과 | `npm run typecheck` → exit 0 |
+| B1 | 통과 | `/style.css` 200(text/css), 토큰 `0f766e`·`logo-mark`·`prescription-item` 출력 |
+| C1 | 통과 | 홈에 `logo-mark`, `site-footer`, style.css 링크 출력 |
+| C2 | 통과 | 빈 상태 문구, 접수 CTA(`role="button"`), 순서 목록 "상세 페이지에서 증상 확인하기" 출력 |
+| C3 | 통과 | `<legend>환자 정보</legend>`, `<legend>증상·심각도</legend>` 출력 |
+| C4 | 통과 | 404 페이지에 `error-code`와 기존 문구 출력 |
+| E1 | 통과 | 라우트·DB 파일 변경 없음 (`src/views/`, `public/style.css`, 테스트만 변경) |
+| E2 | 통과 | 변경 파일이 스펙·뷰·스타일·테스트 범위에 한정 |
+| E3 | 통과 | `docs:`/`feat:` Conventional Commits |
+| F1 | 통과 | `npm test` → 5 files, 57 tests passed |
+| F2 | 통과 | style.css 토큰, 순서 목록, 테이블 래퍼, fieldset, 타임라인 테스트 추가·통과 |

@@ -17,7 +17,7 @@ export function layout({ title, body }: LayoutOptions): string {
     <header class="container">
       <nav>
         <ul>
-          <li><strong><a href="/">Agent Clinic</a></strong></li>
+          <li><strong><a href="/"><span class="logo-mark" aria-hidden="true"></span>Agent Clinic</a></strong></li>
         </ul>
         <ul>
           <li><a href="/">홈</a></li>

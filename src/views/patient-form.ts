@@ -41,6 +41,8 @@ export function intakeFormPage({ error, values }: IntakeFormOptions = {}): strin
       </header>
 
 ${errorHtml}      <form method="post" action="/patients">
+        <fieldset>
+          <legend>환자 정보</legend>
         <label for="name">
           이름
           <input id="name" type="text" name="name" required aria-describedby="name-help" value="${escapeHtml(values?.name ?? "")}">
@@ -52,6 +54,10 @@ ${errorHtml}      <form method="post" action="/patients">
           <input id="model" type="text" name="model" required aria-describedby="model-help" value="${escapeHtml(values?.model ?? "")}">
           <small id="model-help">에이전트가 사용하는 모델명을 입력합니다. (필수)</small>
         </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>증상·심각도</legend>
 
         <label for="symptom">
           증상
@@ -68,6 +74,8 @@ ${severityOptions}
         </select>
           <small id="severity-help">현재 상태의 심각도를 선택합니다. (필수)</small>
         </label>
+
+        </fieldset>
 
         <button type="submit">접수하기</button>
       </form>

@@ -355,7 +355,7 @@ describe("디자인 스킬 적용 (UI/UX)", () => {
     const html = await (await app.request("/")).text();
 
     expect(html).toContain('<link rel="stylesheet" href="/style.css">');
-    expect(html).toContain("<strong><a href=\"/\">Agent Clinic</a></strong>");
+    expect(html).toContain('<span class="logo-mark" aria-hidden="true"></span>Agent Clinic');
     expect(html).toContain('class="container site-footer"');
   });
 
@@ -388,5 +388,58 @@ describe("디자인 스킬 적용 (UI/UX)", () => {
     expect(html).toContain('aria-describedby="content-help"');
     expect(html).toContain('class="severity severity-medium"');
     expect(html).toContain("<time datetime=");
+  });
+
+  it("serves style.css with the clinic teal primary tokens", async () => {
+    const { app } = makeApp();
+
+    const res = await app.request("/style.css");
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/css");
+    const css = await res.text();
+    expect(css).toContain("--pico-primary-background: #0f766e");
+    expect(css).toContain(".logo-mark");
+    expect(css).toContain(".prescription-item");
+  });
+
+  it("shows the care-flow steps as an ordered list in the empty state", async () => {
+    const { app } = makeApp();
+
+    const html = await (await app.request("/")).text();
+
+    expect(html).toContain("<ol>");
+    expect(html).toContain("<li>환자 접수하기</li>");
+    expect(html).toContain("<li>상세 페이지에서 증상 확인하기</li>");
+    expect(html).toContain("<li>처방(컨텍스트 주입) 기록하기</li>");
+  });
+
+  it("wraps the patient table in a scroll container", async () => {
+    const { app } = makeApp();
+    await acceptedPatient(app);
+
+    const html = await (await app.request("/")).text();
+
+    expect(html).toContain('<div class="table-scroll">');
+  });
+
+  it("groups intake fields in fieldsets", async () => {
+    const { app } = makeApp();
+
+    const html = await (await app.request("/patients/new")).text();
+
+    expect(html).toContain("<legend>환자 정보</legend>");
+    expect(html).toContain("<legend>증상·심각도</legend>");
+  });
+
+  it("renders prescription history items as timeline entries", async () => {
+    const { app } = makeApp();
+    const location = await acceptedPatient(app);
+    await postPrescription(app, 1, "타임라인 처방 내용");
+
+    const html = await (await app.request(location)).text();
+
+    expect(html).toContain('class="prescription-item"');
+    expect(html).toContain("타임라인 처방 내용");
   });
 });
