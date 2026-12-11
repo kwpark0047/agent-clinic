@@ -26,7 +26,7 @@ export function layout({ title, body, user }: LayoutOptions): string {
       : `<img class="nav-avatar" src="${escapeHtml(user.picture)}" alt="" width="24" height="24"> `;
   const authHtml =
     user === undefined
-      ? `<li><a href="/login">로그인</a></li>`
+      ? `<li><a href="/login">로그인</a></li><li><a href="/signup">회원가입</a></li>`
       : `<li><span class="nav-user">${avatarHtml}${escapeHtml(displayName)}</span></li><li><a href="/account">계정</a></li><li><form class="logout-form" method="post" action="/auth/logout"><button type="submit">로그아웃</button></form></li>`;
 
   return `<!doctype html>

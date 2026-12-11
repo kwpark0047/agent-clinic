@@ -60,6 +60,13 @@
   ```
   기대: `503` (로그인 설정 안내 페이지).
 
+- [x] **C4. 회원가입 화면 `/signup` (2026-12-11 추가)**
+  ```sh
+  curl -s http://localhost:3199/signup | grep -E "회원가입|gsi/client"
+  curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3100/signup
+  ```
+  기대: 활성화 시 200과 회원가입 안내·구글 버튼, 비활성 시 `503` 안내. 네비게이션에 회원가입 링크가 보인다.
+
 ## D. 브라우저 수동 확인
 
 - [ ] **D1. 실제 구글 로그인으로 가입·재로그인·탈퇴 확인 (보류 가능)**
@@ -119,6 +126,7 @@ D1은 실제 Client ID가 필요하므로, 미실행이면 완료 선언에서 �
 | C1 | 통과 | 활성화 모드 미인증 `/account` → 302 `/login`, API → 401 |
 | C2 | 통과 | 잘못된 credential → 401 `INVALID_GOOGLE_TOKEN` |
 | C3 | 통과 | 비활성 모드 `/account` → 503 + `GOOGLE_CLIENT_ID` 설정 안내 |
+| C4 | 통과 | 활성화 `/signup` → 200 (GIS 스크립트·Client ID·자동 가입 안내), 비활성 `/signup` → 503, 홈 nav에 회원가입 링크 (Vitest + curl) |
 | D1 | 미해결 (분리 보고) | 실제 `GOOGLE_CLIENT_ID`가 필요하다. 자동 검증 범위 밖으로 남긴다 |
 | E1 | 통과 | roadmap Phase 13 체크 및 완료 상태 반영 (본 커밋) |
 | E2 | 통과 | SSOT 개정 `603e63e`가 구현보다 먼저 커밋됨 |
