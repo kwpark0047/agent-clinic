@@ -63,6 +63,7 @@
 - **상태: 완료 (2026-12-11)** — D1~D4는 사용자 브라우저 확인 완료.
 
 ## Phase 3. DB 연결
+- [x] 저장소 결정: research 검토 후 `node:sqlite` 채택 확정 ([sqlite-migration.md](research/sqlite-migration.md))
 - [ ] `src/db.ts`에서 `node:sqlite` `DatabaseSync` 초기화 (`data/clinic.db`)
 - [ ] `patients`, `prescriptions` 테이블 생성 (없으면 생성)
 - [ ] 서버 시작 시 초기화 실행

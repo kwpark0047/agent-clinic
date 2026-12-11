@@ -82,6 +82,10 @@
   - 다중 쓰기는 `BEGIN`/`COMMIT`으로 묶는다.
   - SQL에 사용자 입력을 문자열로 이어 붙이지 않고, 반드시 바인딩 파라미터(`?`)를
     사용한다.
+- **결정 기록:** 2026-12-11 research 검토([sqlite-migration.md](research/sqlite-migration.md))를
+  거쳐 `node:sqlite` 채택을 확정했다. `better-sqlite3`는 `node:sqlite`의 제약이
+  Phase 요구사항을 구체적으로 막을 때만 재검토하며, 외부 드라이버를 추가하려면
+  이 문서에 승인 기록을 먼저 남긴다.
 
 ### Vitest
 
