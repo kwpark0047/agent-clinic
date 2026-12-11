@@ -1,204 +1,155 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import {
+  createHmac,
+  randomBytes,
+  scryptSync,
+  timingSafeEqual,
+} from "node:crypto";
 
 export type SessionUser = {
-  sub: string;
+  userId: number;
   email: string;
-  name: string;
-  picture?: string;
-  userId?: number;
 };
 
 export type AuthConfig = {
-  googleClientId?: string;
   sessionSecret?: string;
-  fetchFn?: typeof fetch;
 };
 
 export const SESSION_COOKIE_NAME = "session";
 
-const SESSION_TTL_SECONDS = 24 * 60 * 60;
-const GOOGLE_TOKENINFO_ENDPOINT = "https://oauth2.googleapis.com/tokeninfo";
-const GOOGLE_ISSUERS = ["https://accounts.google.com", "accounts.google.com"];
+const SESSION_TTL_SECONDS = 86400;
+const PASSWORD_KEY_LENGTH = 64;
 
+/** 세션 서명 키가 있을 때만 로그인 보호가 활성화된다. */
 export function authEnabled(auth: AuthConfig): boolean {
-  return Boolean(auth.googleClientId && auth.sessionSecret);
+  return Boolean(auth.sessionSecret);
 }
 
-type TokenInfo = {
-  iss?: unknown;
-  aud?: unknown;
-  exp?: unknown;
-  sub?: unknown;
-  email?: unknown;
-  email_verified?: unknown;
-  name?: unknown;
-  picture?: unknown;
+/** 비밀번호 해시와 솔트를 만든다. 평문 비밀번호는 저장하지 않는다. */
+export function createPasswordCredentials(password: string): {
+  salt: string;
+  hash: string;
+} {
+  const salt = randomBytes(16).toString("hex");
+  const hash = scryptSync(password, salt, PASSWORD_KEY_LENGTH).toString("hex");
+  return { salt, hash };
+}
+
+/** 저장된 해시와 후보 비밀번호를 상수 시간 비교로 검증한다. */
+export function verifyPassword(
+  password: string,
+  salt: string | null,
+  hash: string | null,
+): boolean {
+  if (salt === null || salt === "" || hash === null || hash === "") {
+    return false;
+  }
+
+  const candidate = scryptSync(password, salt, PASSWORD_KEY_LENGTH);
+  const stored = Buffer.from(hash, "hex");
+  if (stored.length !== candidate.length) {
+    return false;
+  }
+  return timingSafeEqual(stored, candidate);
+}
+
+type SessionPayload = {
+  userId: number;
+  email: string;
+  exp: number;
 };
-
-function parseExpirySeconds(exp: unknown): number | undefined {
-  if (typeof exp === "number") {
-    return Number.isFinite(exp) ? exp : undefined;
-  }
-  if (typeof exp === "string") {
-    const parsed = Number(exp);
-    return Number.isFinite(parsed) ? parsed : undefined;
-  }
-  return undefined;
-}
-
-/**
- * Google ID 토큰을 tokeninfo 엔드포인트로 검증한다.
- * 발급자·aud·만료·sub·email·email_verified를 모두 확인하고, 어긋나면 undefined를 반환한다.
- */
-export async function verifyGoogleIdToken(
-  idToken: string,
-  auth: AuthConfig,
-): Promise<SessionUser | undefined> {
-  if (!auth.googleClientId) {
-    return undefined;
-  }
-  const fetchFn = auth.fetchFn ?? fetch;
-
-  let response: Response;
-  try {
-    response = await fetchFn(
-      `${GOOGLE_TOKENINFO_ENDPOINT}?id_token=${encodeURIComponent(idToken)}`,
-    );
-  } catch {
-    return undefined;
-  }
-  if (!response.ok) {
-    return undefined;
-  }
-
-  const info = (await response.json().catch(() => undefined)) as
-    | TokenInfo
-    | undefined;
-  if (info === undefined) {
-    return undefined;
-  }
-  if (typeof info.iss !== "string" || !GOOGLE_ISSUERS.includes(info.iss)) {
-    return undefined;
-  }
-  if (info.aud !== auth.googleClientId) {
-    return undefined;
-  }
-  const expiresAt = parseExpirySeconds(info.exp);
-  if (expiresAt === undefined || expiresAt <= Math.floor(Date.now() / 1000)) {
-    return undefined;
-  }
-  if (typeof info.sub !== "string" || info.sub === "") {
-    return undefined;
-  }
-  if (typeof info.email !== "string" || info.email === "") {
-    return undefined;
-  }
-  if (info.email_verified !== true && info.email_verified !== "true") {
-    return undefined;
-  }
-
-  return {
-    sub: info.sub,
-    email: info.email,
-    name: typeof info.name === "string" && info.name !== "" ? info.name : info.email,
-    ...(typeof info.picture === "string" && info.picture !== ""
-      ? { picture: info.picture }
-      : {}),
-  };
-}
-
-type SessionPayload = SessionUser & { exp: number };
 
 function sign(payloadBase64: string, secret: string): string {
   return createHmac("sha256", secret).update(payloadBase64).digest("base64url");
 }
 
-/** 사용자 정보에 만료(24시간)를 붙여 HMAC으로 서명한 세션 토큰을 만든다. */
+/** 사용자 id와 이메일을 담은 서명 토큰을 만든다 (24시간 유효). */
 export function createSessionToken(
-  user: SessionUser,
+  userId: number,
+  email: string,
   secret: string,
   nowSec: number = Math.floor(Date.now() / 1000),
-  userId?: number,
 ): string {
   const payload: SessionPayload = {
-    ...user,
-    ...(userId === undefined ? {} : { userId }),
+    userId,
+    email,
     exp: nowSec + SESSION_TTL_SECONDS,
   };
-  const payloadBase64 = Buffer.from(JSON.stringify(payload), "utf8").toString(
+  const payloadBase64 = Buffer.from(JSON.stringify(payload)).toString(
     "base64url",
   );
   return `${payloadBase64}.${sign(payloadBase64, secret)}`;
 }
 
-function readCookie(cookieHeader: string, name: string): string | undefined {
+function parseCookies(
+  cookieHeader: string | undefined,
+): Map<string, string> {
+  const cookies = new Map<string, string>();
+  if (!cookieHeader) {
+    return cookies;
+  }
+
   for (const part of cookieHeader.split(";")) {
     const trimmed = part.trim();
     const separator = trimmed.indexOf("=");
-    if (separator > 0 && trimmed.slice(0, separator) === name) {
-      return trimmed.slice(separator + 1);
+    if (separator <= 0) {
+      continue;
     }
+    cookies.set(trimmed.slice(0, separator), trimmed.slice(separator + 1));
   }
-  return undefined;
+  return cookies;
 }
 
-/** Cookie 헤더에서 세션 토큰을 검증해 사용자를 반환한다. 실패하면 undefined다. */
+/** 서명과 만료를 검증해 세션 사용자를 읽는다. 실패하면 undefined다. */
 export function readSessionUser(
   cookieHeader: string | undefined,
   secret: string,
   nowSec: number = Math.floor(Date.now() / 1000),
 ): SessionUser | undefined {
-  if (!cookieHeader) {
-    return undefined;
-  }
-  const token = readCookie(cookieHeader, SESSION_COOKIE_NAME);
+  const token = parseCookies(cookieHeader).get(SESSION_COOKIE_NAME);
   if (!token) {
     return undefined;
   }
-  const separator = token.indexOf(".");
-  if (separator <= 0) {
-    return undefined;
-  }
-  const payloadBase64 = token.slice(0, separator);
-  const signature = Buffer.from(token.slice(separator + 1));
-  const expected = Buffer.from(sign(payloadBase64, secret));
-  if (signature.length !== expected.length || !timingSafeEqual(signature, expected)) {
+
+  const [payloadBase64, signature, ...rest] = token.split(".");
+  if (!payloadBase64 || !signature || rest.length > 0) {
     return undefined;
   }
 
-  let payload: unknown;
+  const expected = sign(payloadBase64, secret);
+  const givenBuffer = Buffer.from(signature);
+  const expectedBuffer = Buffer.from(expected);
+  if (givenBuffer.length !== expectedBuffer.length) {
+    return undefined;
+  }
+  if (!timingSafeEqual(givenBuffer, expectedBuffer)) {
+    return undefined;
+  }
+
+  let parsed: unknown;
   try {
-    payload = JSON.parse(Buffer.from(payloadBase64, "base64url").toString("utf8"));
+    parsed = JSON.parse(Buffer.from(payloadBase64, "base64url").toString("utf8"));
   } catch {
     return undefined;
   }
-  if (typeof payload !== "object" || payload === null) {
+
+  if (typeof parsed !== "object" || parsed === null) {
     return undefined;
   }
-  const parsed = payload as Partial<SessionPayload>;
+
+  const payload = parsed as Record<string, unknown>;
   if (
-    typeof parsed.sub !== "string" ||
-    parsed.sub === "" ||
-    typeof parsed.email !== "string" ||
-    parsed.email === "" ||
-    typeof parsed.exp !== "number" ||
-    parsed.exp <= nowSec
+    typeof payload.userId !== "number" ||
+    !Number.isSafeInteger(payload.userId) ||
+    payload.userId <= 0 ||
+    typeof payload.email !== "string" ||
+    payload.email === "" ||
+    typeof payload.exp !== "number" ||
+    payload.exp <= nowSec
   ) {
     return undefined;
   }
-  return {
-    sub: parsed.sub,
-    email: parsed.email,
-    name: typeof parsed.name === "string" && parsed.name !== "" ? parsed.name : parsed.email,
-    ...(typeof parsed.picture === "string" && parsed.picture !== ""
-      ? { picture: parsed.picture }
-      : {}),
-    ...(typeof parsed.userId === "number" &&
-    Number.isSafeInteger(parsed.userId) &&
-    parsed.userId > 0
-      ? { userId: parsed.userId }
-      : {}),
-  };
+
+  return { userId: payload.userId, email: payload.email };
 }
 
 /** 인증 설정에서 세션 사용자를 읽는 헬퍼. Secret이 없으면 undefined다. */

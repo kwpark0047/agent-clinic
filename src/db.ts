@@ -23,10 +23,10 @@ CREATE TABLE IF NOT EXISTS prescriptions (
 );
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  google_sub TEXT NOT NULL UNIQUE,
-  email TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT,
+  password_salt TEXT,
   name TEXT,
-  picture TEXT,
   created_at TEXT NOT NULL,
   last_login_at TEXT NOT NULL
 );
@@ -39,7 +39,38 @@ export function initDatabase(path: string = DEFAULT_DB_PATH): DatabaseSync {
 
   const db = new DatabaseSync(path);
   db.exec(SCHEMA);
+  ensureUsersSchema(db);
   return db;
+}
+
+/**
+ * Phase 13(구글) users 스키마를 Phase 14(이메일·비밀번호) 스키마로 재구축한다.
+ * 실제 구글 등록자는 없으므로 기존 행은 비밀번호가 없는 휴면 계정으로 이관한다.
+ */
+function ensureUsersSchema(db: DatabaseSync): void {
+  const rows = db.prepare("PRAGMA table_info(users)").all() as unknown as {
+    name: string;
+  }[];
+  const columns = rows.map((row) => row.name);
+  if (!columns.includes("google_sub") || columns.includes("password_hash")) {
+    return;
+  }
+
+  db.exec(`
+CREATE TABLE users_new (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT,
+  password_salt TEXT,
+  name TEXT,
+  created_at TEXT NOT NULL,
+  last_login_at TEXT NOT NULL
+);
+INSERT OR IGNORE INTO users_new (id, email, name, created_at, last_login_at)
+  SELECT id, email, name, created_at, last_login_at FROM users;
+DROP TABLE users;
+ALTER TABLE users_new RENAME TO users;
+`);
 }
 
 export type NewPatient = Omit<Patient, "id">;
@@ -153,41 +184,41 @@ export function listPrescriptions(
 
 export type DbUser = {
   id: number;
-  googleSub: string;
   email: string;
+  passwordHash: string | null;
+  passwordSalt: string | null;
   name: string | null;
-  picture: string | null;
   createdAt: string;
   lastLoginAt: string;
 };
 
-export type GoogleUserProfile = {
-  sub: string;
+export type NewUser = {
   email: string;
+  passwordHash: string;
+  passwordSalt: string;
   name?: string | null;
-  picture?: string | null;
 };
 
 type UserRow = {
   id: number;
-  google_sub: string;
   email: string;
+  password_hash: string | null;
+  password_salt: string | null;
   name: string | null;
-  picture: string | null;
   created_at: string;
   last_login_at: string;
 };
 
 const USER_COLUMNS =
-  "id, google_sub, email, name, picture, created_at, last_login_at";
+  "id, email, password_hash, password_salt, name, created_at, last_login_at";
 
 function toDbUser(row: UserRow): DbUser {
   return {
     id: row.id,
-    googleSub: row.google_sub,
     email: row.email,
+    passwordHash: row.password_hash,
+    passwordSalt: row.password_salt,
     name: row.name,
-    picture: row.picture,
     createdAt: row.created_at,
     lastLoginAt: row.last_login_at,
   };
@@ -201,51 +232,47 @@ export function getUserById(db: DatabaseSync, id: number): DbUser | undefined {
   return row === undefined ? undefined : toDbUser(row);
 }
 
-function getUserByGoogleSub(
+export function getUserByEmail(
   db: DatabaseSync,
-  googleSub: string,
+  email: string,
 ): DbUser | undefined {
   const row = db
-    .prepare(`SELECT ${USER_COLUMNS} FROM users WHERE google_sub = ?`)
-    .get(googleSub) as unknown as UserRow | undefined;
+    .prepare(`SELECT ${USER_COLUMNS} FROM users WHERE email = ?`)
+    .get(email) as unknown as UserRow | undefined;
 
   return row === undefined ? undefined : toDbUser(row);
 }
 
-/**
- * 구글 프로필로 사용자를 등록(회원가입)하거나 갱신한다.
- * 처음이면 INSERT하고 isNewUser=true, 재로그인이면 프로필과 last_login_at만 갱신한다.
- */
-export function upsertUserByGoogleProfile(
+/** 이메일 계정을 만든다. 이미 같은 이메일이 있으면 undefined를 반환한다. */
+export function createUserByEmail(
   db: DatabaseSync,
-  profile: GoogleUserProfile,
+  input: NewUser,
   nowIso: string,
-): { user: DbUser; isNewUser: boolean } {
-  const name = profile.name ?? null;
-  const picture = profile.picture ?? null;
-  const existing = getUserByGoogleSub(db, profile.sub);
-
-  if (existing === undefined) {
-    db.prepare(
-      "INSERT INTO users (google_sub, email, name, picture, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?)",
-    ).run(profile.sub, profile.email, name, picture, nowIso, nowIso);
-
-    const user = getUserByGoogleSub(db, profile.sub);
-    if (user === undefined) {
-      throw new Error("failed to create user");
-    }
-    return { user, isNewUser: true };
+): DbUser | undefined {
+  if (getUserByEmail(db, input.email) !== undefined) {
+    return undefined;
   }
 
   db.prepare(
-    "UPDATE users SET email = ?, name = ?, picture = ?, last_login_at = ? WHERE id = ?",
-  ).run(profile.email, name, picture, nowIso, existing.id);
+    "INSERT INTO users (email, password_hash, password_salt, name, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?)",
+  ).run(
+    input.email,
+    input.passwordHash,
+    input.passwordSalt,
+    input.name ?? null,
+    nowIso,
+    nowIso,
+  );
 
-  const user = getUserById(db, existing.id);
-  if (user === undefined) {
-    throw new Error("failed to update user");
-  }
-  return { user, isNewUser: false };
+  return getUserByEmail(db, input.email);
+}
+
+export function touchLastLogin(
+  db: DatabaseSync,
+  id: number,
+  nowIso: string,
+): void {
+  db.prepare("UPDATE users SET last_login_at = ? WHERE id = ?").run(nowIso, id);
 }
 
 export function deleteUserById(db: DatabaseSync, id: number): boolean {

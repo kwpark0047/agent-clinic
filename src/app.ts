@@ -34,7 +34,6 @@ export function layoutUserOf(
   return {
     email: account.email,
     ...(account.name !== null ? { name: account.name } : {}),
-    ...(account.picture !== null ? { picture: account.picture } : {}),
   };
 }
 
