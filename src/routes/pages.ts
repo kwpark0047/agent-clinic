@@ -1,6 +1,11 @@
 import type { DatabaseSync } from "node:sqlite";
 import { Hono } from "hono";
-import { getPatientById, insertPatient } from "../db.ts";
+import {
+  getPatientById,
+  insertPatient,
+  insertPrescription,
+  listPrescriptions,
+} from "../db.ts";
 import { isSymptomId } from "../symptoms.ts";
 import { notFoundPage } from "../views/not-found.ts";
 import { intakeFormPage, type IntakeFormValues } from "../views/patient-form.ts";
@@ -72,13 +77,50 @@ export function createPagesRoute(db: DatabaseSync): Hono {
 
   pagesRoute.get("/patients/:id", (c) => {
     const id = parsePatientId(c.req.param("id"));
-    const patient = id === undefined ? undefined : getPatientById(db, id);
+    if (id === undefined) {
+      return c.html(notFoundPage(), 404);
+    }
 
+    const patient = getPatientById(db, id);
     if (patient === undefined) {
       return c.html(notFoundPage(), 404);
     }
 
-    return c.html(patientDetailPage(patient));
+    return c.html(
+      patientDetailPage(patient, {
+        prescriptions: listPrescriptions(db, id),
+      }),
+    );
+  });
+
+  pagesRoute.post("/patients/:id/prescriptions", async (c) => {
+    const id = parsePatientId(c.req.param("id"));
+    if (id === undefined) {
+      return c.html(notFoundPage(), 404);
+    }
+
+    const patient = getPatientById(db, id);
+    if (patient === undefined) {
+      return c.html(notFoundPage(), 404);
+    }
+
+    const body = await c.req.parseBody();
+    const content = textField(body, "content");
+
+    if (content === "") {
+      return c.html(
+        patientDetailPage(patient, {
+          prescriptions: listPrescriptions(db, id),
+          error: "처방 내용을 입력해 주세요.",
+          content,
+        }),
+        400,
+      );
+    }
+
+    insertPrescription(db, id, content, new Date().toISOString());
+
+    return c.redirect(`/patients/${id}`, 302);
   });
 
   return pagesRoute;

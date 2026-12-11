@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
-import { initDatabase, listPatients } from "./db.ts";
+import { initDatabase, listPatients, listPrescriptions } from "./db.ts";
 import { escapeHtml } from "./views/escape.ts";
 
 function makeApp() {
@@ -14,6 +14,29 @@ function postForm(app: ReturnType<typeof createApp>, body: Record<string, string
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(body).toString(),
   });
+}
+
+function postPrescription(
+  app: ReturnType<typeof createApp>,
+  patientId: number,
+  content: string,
+) {
+  return app.request(`/patients/${patientId}/prescriptions`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ content }).toString(),
+  });
+}
+
+async function acceptedPatient(app: ReturnType<typeof createApp>) {
+  const res = await postForm(app, {
+    name: "prescription-agent",
+    model: "model-a",
+    symptom: "hallucination",
+    severity: "medium",
+  });
+  expect(res.status).toBe(302);
+  return res.headers.get("location") ?? "/patients/1";
 }
 
 describe("GET /patients/new", () => {
@@ -254,5 +277,73 @@ describe("GET /patients/:id", () => {
     expect(html).not.toContain("<b>model</b>");
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(html).toContain("&lt;b&gt;model&lt;/b&gt;");
+  });
+});
+
+describe("POST /patients/:id/prescriptions", () => {
+  it("shows the empty history state before any prescription", async () => {
+    const { app } = makeApp();
+    const location = await acceptedPatient(app);
+
+    const html = await (await app.request(location)).text();
+
+    expect(html).toContain('action="/patients/1/prescriptions"');
+    expect(html).toContain('name="content"');
+    expect(html).toContain("아직 처방 이력이 없습니다.");
+  });
+
+  it("saves a prescription, redirects, and lists history newest first", async () => {
+    const { app, db } = makeApp();
+    const location = await acceptedPatient(app);
+
+    const first = await postPrescription(app, 1, "첫 번째 처방 내용");
+    expect(first.status).toBe(302);
+    expect(first.headers.get("location")).toBe(location);
+
+    const second = await postPrescription(app, 1, "두 번째 처방 내용");
+    expect(second.status).toBe(302);
+
+    const html = await (await app.request(location)).text();
+    expect(html).toContain("첫 번째 처방 내용");
+    expect(html).toContain("두 번째 처방 내용");
+    expect(html.indexOf("두 번째 처방 내용")).toBeLessThan(
+      html.indexOf("첫 번째 처방 내용"),
+    );
+    expect(html).not.toContain("아직 처방 이력이 없습니다.");
+    expect(listPrescriptions(db, 1)).toHaveLength(2);
+  });
+
+  it("rejects empty content with 400 and saves nothing", async () => {
+    const { app, db } = makeApp();
+    await acceptedPatient(app);
+
+    const res = await postPrescription(app, 1, "   ");
+
+    expect(res.status).toBe(400);
+    const html = await res.text();
+    expect(html).toContain("처방 내용을 입력해 주세요.");
+    expect(html).toContain("아직 처방 이력이 없습니다.");
+    expect(listPrescriptions(db, 1)).toEqual([]);
+  });
+
+  it("returns 404 and saves nothing for a missing patient", async () => {
+    const { app, db } = makeApp();
+
+    const res = await postPrescription(app, 999999, "처방 내용");
+
+    expect(res.status).toBe(404);
+    expect(await res.text()).toContain("페이지를 찾을 수 없습니다.");
+    expect(listPrescriptions(db, 999999)).toEqual([]);
+  });
+
+  it("escapes prescription content in the detail page", async () => {
+    const { app } = makeApp();
+    const location = await acceptedPatient(app);
+    await postPrescription(app, 1, "<script>alert(1)</script>");
+
+    const html = await (await app.request(location)).text();
+
+    expect(html).not.toContain("<script>alert(1)</script>");
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
   });
 });
