@@ -47,10 +47,11 @@
 - [x] `public/pico.min.css` 로컬 저장 및 정적 서빙
 - [x] 공통 레이아웃(`src/views/layout.ts`)과 홈 화면 `GET /`
 - [x] `GET /api/patients` → `{ success: true, data: { patients: [] } }`
+- [x] Vitest API 단위 테스트 추가 (홈·정적 자산·환자 목록 계약)
 - [x] `npm run dev`로 서버 실행
 - 완료 기준: `/`가 200으로 열리고 Pico 스타일이 적용되며,
   `/api/patients`가 200과 빈 목록 JSON을 반환한다.
-- 검증: `specs/phase-1-hello-clinic/validation.md`의 A~E 전체 통과.
+- 검증: `specs/phase-1-hello-clinic/validation.md`의 A~F 전체 통과.
 - **상태: 완료 (2026-12-11)** — D1~D4는 사용자 브라우저 확인 완료.
 
 ## Phase 2. 레이아웃 확장과 404
@@ -99,7 +100,7 @@
 - 완료 기준: 비정상 입력에서도 서버가 죽지 않고 HTML 오류를 반환한다.
 
 ## Phase 10. 핵심 경로 테스트
-- [ ] `node:test` 기반 테스트 추가
+- [ ] Vitest 기반 테스트 추가
 - [ ] 접수 → 목록 → 상세 → 처방 → 404 순서 검증
 - [ ] 테스트용 임시 DB(`:memory:` 또는 임시 파일) 사용
 - 완료 기준: `npm test`가 통과한다.

@@ -45,6 +45,7 @@ curl -s http://localhost:3000/api/patients
 | `npm run dev` | 파일 변경 시 자동 재시작 (`node --watch`) |
 | `npm run start` | 감시 없이 실행 |
 | `npm run typecheck` | TypeScript 타입 검사 (에러 0건 유지) |
+| `npm test` | Vitest API 단위 테스트 실행 |
 
 ## 문서
 

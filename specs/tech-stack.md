@@ -10,7 +10,7 @@
 | HTML | 문자열 템플릿 함수 | JSX/뷰 엔진 사용 안 함 |
 | 스타일 | Pico CSS | 로컬 번들(`public/`), CDN 미사용 |
 | 데이터 저장 | `node:sqlite` (`DatabaseSync`) | 외부 DB 서버 없음 |
-| 테스트 | `node:test` + `node:assert` | 핵심 경로만 |
+| 테스트 | Vitest | 모든 API 엔드포인트 단위 테스트 |
 | 개발 실행 | `node --watch` (필요 시 `tsx`만 허용) | 빌드 단계 없음 |
 
 ## 허용 원칙
@@ -37,8 +37,8 @@
 
 ### Node.js 24 LTS 이상
 
-- **이유:** DB 드라이버(`node:sqlite`), 테스트 러너(`node:test`), TypeScript 실행
-  (타입 스트리핑)을 모두 내장 기능으로 해결한다.
+- **이유:** DB 드라이버(`node:sqlite`)와 TypeScript 실행(타입 스트리핑)을 내장
+  기능으로 해결한다.
 - **규칙:** `package.json`의 `engines.node`에 `>=24`를 명시한다. 24 미만에서는
   실행하지 않는다.
 - **참고:** `node:sqlite`는 Node 24에서도 experimental이라 실행 시 경고가 출력될 수
@@ -83,14 +83,18 @@
   - SQL에 사용자 입력을 문자열로 이어 붙이지 않고, 반드시 바인딩 파라미터(`?`)를
     사용한다.
 
-### `node:test` + `node:assert`
+### Vitest
 
-- **이유:** 추가 테스트 프레임워크 없이 `npm test`로 핵심 흐름을 검증한다.
+- **이유:** TypeScript 테스트를 별도 트랜스파일 설정 없이 실행하고, API 응답 계약을
+  빠르게 검증한다.
 - **규칙:**
-  - 접수 → 목록 → 상세 → 처방 → 404 순서만 검증한다.
+  - **모든 API 엔드포인트는 Vitest 단위 테스트로 검증한다.**
+  - 테스트는 `src/**/*.test.ts`에 두고 `npm test`(`vitest run`)로 실행한다.
+  - Hono 앱은 서버를 띄우지 않고 `app.request()`로 호출한다.
   - UI 세부 묘사는 테스트하지 않는다.
   - 테스트는 `:memory:` 또는 임시 DB 파일을 사용해 `data/clinic.db`를 건드리지
     않는다.
+  - Vitest는 개발 의존성으로만 추가하며, 빌드/번들링에는 사용하지 않는다.
 
 ### `node --watch`
 
@@ -101,6 +105,7 @@
 ## 의존성 최소화 원칙
 
 - 런타임 의존성은 `hono`, `@hono/node-server` 두 개를 유지한다.
+- 개발 의존성은 `typescript`, `@types/node`, `vitest`로 제한한다.
 - 새 의존성을 추가하려면 먼저 이 문서에 허용 여부와 이유를 기록하고 사용자 승인을
   받는다.
 - "편해서" 추가하는 라이브러리(ORM, UI 프레임워크, 상태관리, 번들러)는 추가하지
@@ -112,7 +117,7 @@
 |---|---|
 | React, Next.js, Vue, Svelte, Angular | 과한 프론트엔드 프레임워크. 서버 렌더링 HTML로 충분 |
 | Prisma, Drizzle, TypeORM 등 ORM | SQLite 내장 API로 충분한 규모 |
-| Tailwind, CSS-in-JS, Vite/Webpack 등 별도 번들러 | 빌드 단계 없는 구성을 유지 |
+| Tailwind, CSS-in-JS, Vite/Webpack 등 별도 번들러 | 빌드 단계 없는 구성을 유지 (Vitest의 테스트 러너 사용은 예외) |
 | PostgreSQL, MySQL, MongoDB 등 외부 DB 서버 | "외부 DB 없이 즉시 실행" 요구사항 위반 |
 | 인증/세션 라이브러리 (NextAuth, Lucia 등) | 인증은 MVP 범위 밖 |
 | 클라이언트 상태관리/데이터 패칭 라이브러리 (Redux, SWR, TanStack Query) | 필요한 상호작용은 폼 전송으로 충분 |
@@ -123,7 +128,8 @@
 ```bash
 npm install
 npm run dev     # http://localhost:3000
-npm test        # 핵심 경로 테스트
+npm test        # Vitest API 단위 테스트
+npm run typecheck
 ```
 
 ## 디렉터리 구조 (예정)
@@ -131,6 +137,8 @@ npm test        # 핵심 경로 테스트
 ```text
 agent-clinic/
 ├── src/
+│   ├── app.ts           # Hono 앱 구성 (테스트에서 import)
+│   ├── app.test.ts      # API 단위 테스트
 │   ├── server.ts        # Hono 앱 실행 진입점
 │   ├── routes/          # 페이지/폼 라우트
 │   ├── db.ts            # node:sqlite 초기화 및 쿼리

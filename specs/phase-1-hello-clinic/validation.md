@@ -116,6 +116,24 @@
 - [x] **E4.** 변경 파일이 `specs/phase-1-hello-clinic/requirements.md`,
   `plan.md`, `validation.md` 및 구현 파일 범위를 벗어나지 않는다.
 
+## F. Vitest 단위 테스트
+
+- [x] **F1. 테스트 실행**
+  ```sh
+  npm test
+  ```
+  기대: `vitest run`이 모든 테스트를 통과하고 exit code 0.
+
+- [x] **F2. API 계약 테스트**
+  `GET /api/patients`에 대해 다음을 검증하는 테스트가 존재한다.
+  - 상태 코드 200
+  - `Content-Type`에 `application/json` 포함
+  - 본문이 `{"success":true,"data":{"patients":[]}}`와 일치
+
+- [x] **F3. 홈·정적 자산 테스트**
+  `GET /`와 `GET /pico.min.css`의 상태 코드, Content-Type, 핵심 문구와
+  `/pico.min.css` 로컬 참조를 검증하는 테스트가 존재한다.
+
 ## 실패 시 처리
 
 | 증상 | 확인 |
@@ -128,7 +146,7 @@
 
 ## 완료 선언 조건
 
-A~E의 필수 항목이 모두 체크되고, `typecheck` 에러 0건과
+A~F의 필수 항목이 모두 체크되고, `typecheck` 에러 0건과
 `/`·`/pico.min.css`·`/api/patients` 세 엔드포인트의 200 응답이 확인되어야 한다.
 확인하지 못한 항목이 있으면 완료로 보고하지 않고 미해결로 남긴다.
 
@@ -158,5 +176,8 @@ A~E의 필수 항목이 모두 체크되고, `typecheck` 에러 0건과
 | E2 | 통과 | roadmap Phase 0/1 체크 및 Phase 1 검증 메모 반영 |
 | E3 | 통과 | `feat: implement phase 1 hello clinic` Conventional Commit |
 | E4 | 통과 | 변경 파일은 Phase 1 구현·문서 범위에 한정 |
+| F1 | 통과 | `npm test` → 1 file, 3 tests passed, exit 0 |
+| F2 | 통과 | `GET /api/patients` 상태·Content-Type·본문 계약 테스트 |
+| F3 | 통과 | 홈 화면과 `/pico.min.css` 로컬 자산 테스트 |
 
-A~E의 필수 항목이 모두 통과해 Phase 1 완료 조건을 충족한다.
+A~F의 필수 항목이 모두 통과해 Phase 1 완료 조건을 충족한다.

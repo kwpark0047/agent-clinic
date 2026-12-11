@@ -140,7 +140,8 @@ Step 2(의존성)와 Step 3(Pico 자산)은 서로 독립적이지만, Step 4가
 - [x] Step 5. 공통 레이아웃과 홈 화면
 - [x] Step 6. 환자 목록 API
 - [x] Step 7. README와 로드맵 갱신
-- [x] Step 8. 최종 수동 검증 — A~E 전체 통과, 커밋 완료.
+- [x] Step 8. 최종 수동 검증 — A~F 전체 통과, 커밋 완료.
 
 검증 결과는 [validation.md](validation.md)의 `실행 결과` 표와 대조했다.
-브라우저 확인(D1~D4)까지 완료되어 Phase 1을 완료로 선언한다.
+브라우저 확인(D1~D4)과 Vitest 단위 테스트(F1~F3)까지 완료되어 Phase 1을 완료로
+선언한다.
