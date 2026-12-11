@@ -25,38 +25,47 @@ export function patientDetailPage(
 
   const historyHtml =
     prescriptions.length === 0
-      ? `      <p>아직 처방 이력이 없습니다.</p>`
-      : `      <ul>\n${prescriptions
+      ? `        <p>아직 처방 이력이 없습니다.</p>`
+      : prescriptions
           .map(
             (prescription) =>
-              `        <li><p>${escapeHtml(prescription.content)}</p><p>${escapeHtml(prescription.createdAt.slice(0, 10))}</p></li>`,
+              `        <article><p>${escapeHtml(prescription.content)}</p><p><time datetime="${escapeHtml(prescription.createdAt)}">${escapeHtml(prescription.createdAt.slice(0, 10))}</time></p></article>`,
           )
-          .join("\n")}\n      </ul>`;
+          .join("\n");
 
-  const body = `      <h1>${escapeHtml(patient.name)}</h1>
+  const body = `      <header>
+        <h1>${escapeHtml(patient.name)}</h1>
+      </header>
 
-      <dl>
-        <dt>모델명</dt>
-        <dd>${escapeHtml(patient.model)}</dd>
-        <dt>증상</dt>
-        <dd>${escapeHtml(symptomName)} — ${escapeHtml(symptomDescription)}</dd>
-        <dt>심각도</dt>
-        <dd>${escapeHtml(SEVERITY_LABELS[patient.severity])}</dd>
-        <dt>접수일</dt>
-        <dd>${escapeHtml(patient.createdAt.slice(0, 10))}</dd>
-      </dl>
+      <section>
+        <dl>
+          <dt>모델명</dt>
+          <dd>${escapeHtml(patient.model)}</dd>
+          <dt>증상</dt>
+          <dd>${escapeHtml(symptomName)} — ${escapeHtml(symptomDescription)}</dd>
+          <dt>심각도</dt>
+          <dd><span class="severity severity-${escapeHtml(patient.severity)}">${escapeHtml(SEVERITY_LABELS[patient.severity])}</span></dd>
+          <dt>접수일</dt>
+          <dd><time datetime="${escapeHtml(patient.createdAt)}">${escapeHtml(patient.createdAt.slice(0, 10))}</time></dd>
+        </dl>
+      </section>
 
-      <h2>처방 기록</h2>
-${errorHtml}      <form method="post" action="/patients/${patient.id}/prescriptions">
-        <label>
-          처방 내용 (컨텍스트 주입)
-          <textarea name="content" required>${escapeHtml(options.content ?? "")}</textarea>
-        </label>
-        <button type="submit">처방 기록하기</button>
-      </form>
+      <section>
+        <h2>처방 기록</h2>
+${errorHtml}        <form method="post" action="/patients/${patient.id}/prescriptions">
+          <label for="content">
+            처방 내용 (컨텍스트 주입)
+            <textarea id="content" name="content" required aria-describedby="content-help">${escapeHtml(options.content ?? "")}</textarea>
+            <small id="content-help">주입한 규칙이나 정보를 기록합니다. 이력은 최신순으로 아래에 남습니다.</small>
+          </label>
+          <button type="submit">처방 기록하기</button>
+        </form>
+      </section>
 
-      <h2>처방 이력</h2>
+      <section>
+        <h2>처방 이력</h2>
 ${historyHtml}
+      </section>
 
       <p><a href="/">환자 목록으로 돌아가기</a></p>`;
 

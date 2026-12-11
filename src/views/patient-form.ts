@@ -26,38 +26,47 @@ export function intakeFormPage({ error, values }: IntakeFormOptions = {}): strin
     return `          <option value="${escapeHtml(severity)}"${selected}>${escapeHtml(SEVERITY_LABELS[severity])} (${escapeHtml(severity)})</option>`;
   }).join("\n");
 
+  const selectedSymptom = SYMPTOMS.find((symptom) => symptom.id === values?.symptom);
+  const symptomHelp = selectedSymptom
+    ? `${selectedSymptom.name} — ${selectedSymptom.description}`
+    : "증상 5종 중 하나를 선택합니다. 선택한 증상의 설명은 상세 페이지에 표시됩니다.";
+
   const errorHtml = error
     ? `      <p role="alert">${escapeHtml(error)}</p>\n`
     : "";
 
   const body = `      <header>
         <h1>환자 접수</h1>
-        <p>새 에이전트 환자를 등록합니다.</p>
+        <p>새 에이전트 환자를 등록합니다. 접수 후 상세 페이지에서 증상을 확인하고 처방을 기록할 수 있습니다.</p>
       </header>
 
 ${errorHtml}      <form method="post" action="/patients">
-        <label>
+        <label for="name">
           이름
-          <input type="text" name="name" required value="${escapeHtml(values?.name ?? "")}">
+          <input id="name" type="text" name="name" required aria-describedby="name-help" value="${escapeHtml(values?.name ?? "")}">
+          <small id="name-help">관리할 에이전트 이름을 입력합니다. (필수)</small>
         </label>
 
-        <label>
+        <label for="model">
           모델명
-          <input type="text" name="model" required value="${escapeHtml(values?.model ?? "")}">
+          <input id="model" type="text" name="model" required aria-describedby="model-help" value="${escapeHtml(values?.model ?? "")}">
+          <small id="model-help">에이전트가 사용하는 모델명을 입력합니다. (필수)</small>
         </label>
 
-        <label>
+        <label for="symptom">
           증상
-          <select name="symptom" required>
+          <select id="symptom" name="symptom" required aria-describedby="symptom-help">
 ${symptomOptions}
         </select>
+          <small id="symptom-help">${escapeHtml(symptomHelp)}</small>
         </label>
 
-        <label>
+        <label for="severity">
           심각도
-          <select name="severity" required>
+          <select id="severity" name="severity" required aria-describedby="severity-help">
 ${severityOptions}
         </select>
+          <small id="severity-help">현재 상태의 심각도를 선택합니다. (필수)</small>
         </label>
 
         <button type="submit">접수하기</button>

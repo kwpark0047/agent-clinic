@@ -347,3 +347,46 @@ describe("POST /patients/:id/prescriptions", () => {
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
   });
 });
+
+describe("디자인 스킬 적용 (UI/UX)", () => {
+  it("renders the common layout with brand nav and local stylesheet", async () => {
+    const { app } = makeApp();
+
+    const html = await (await app.request("/")).text();
+
+    expect(html).toContain('<link rel="stylesheet" href="/style.css">');
+    expect(html).toContain("<strong><a href=\"/\">Agent Clinic</a></strong>");
+    expect(html).toContain('class="container site-footer"');
+  });
+
+  it("shows severity badges and time elements in the patient list", async () => {
+    const { app } = makeApp();
+    await acceptedPatient(app);
+
+    const html = await (await app.request("/")).text();
+
+    expect(html).toContain('class="severity severity-medium"');
+    expect(html).toContain("<time datetime=");
+  });
+
+  it("shows field help text linked with aria-describedby on the intake form", async () => {
+    const { app } = makeApp();
+
+    const html = await (await app.request("/patients/new")).text();
+
+    expect(html).toContain('aria-describedby="name-help"');
+    expect(html).toContain("관리할 에이전트 이름을 입력합니다. (필수)");
+    expect(html).toContain('aria-describedby="symptom-help"');
+  });
+
+  it("shows prescription help and a severity badge on the detail page", async () => {
+    const { app } = makeApp();
+    const location = await acceptedPatient(app);
+
+    const html = await (await app.request(location)).text();
+
+    expect(html).toContain('aria-describedby="content-help"');
+    expect(html).toContain('class="severity severity-medium"');
+    expect(html).toContain("<time datetime=");
+  });
+});

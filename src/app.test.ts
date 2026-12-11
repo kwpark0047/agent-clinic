@@ -136,7 +136,7 @@ describe("공통 레이아웃 푸터", () => {
 
     expect(res.status).toBe(200);
     await expect(res.text()).resolves.toContain(
-      "<footer><p>Agent Clinic — AI 에이전트를 위한 진료 기록장</p></footer>",
+      '<footer class="container site-footer"><p>Agent Clinic — AI 에이전트를 위한 진료 기록장</p></footer>',
     );
   });
 });
