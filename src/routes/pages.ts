@@ -24,6 +24,7 @@ import { notFoundPage } from "../views/not-found.ts";
 import { intakeFormPage, type IntakeFormValues } from "../views/patient-form.ts";
 import { loginPage } from "../views/login.ts";
 import { patientDetailPage } from "../views/patient-detail.ts";
+import { signupPage } from "../views/signup.ts";
 import type { LayoutUser } from "../views/layout.ts";
 import { isPatientSeverity } from "./patients.ts";
 
@@ -83,6 +84,13 @@ export function createPagesRoute(db: DatabaseSync, auth: AuthConfig = {}): Hono 
       return c.html(loginPage(undefined, userOf(c)), 503);
     }
     return c.html(loginPage(auth.googleClientId, userOf(c)));
+  });
+
+  pagesRoute.get("/signup", (c) => {
+    if (!authEnabled(auth)) {
+      return c.html(signupPage(undefined, userOf(c)), 503);
+    }
+    return c.html(signupPage(auth.googleClientId, userOf(c)));
   });
 
   pagesRoute.post("/auth/google", async (c) => {

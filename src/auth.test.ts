@@ -213,6 +213,20 @@ describe("enabled login guard", () => {
     expect(html).toContain("accounts.google.com/gsi/client");
     expect(html).toContain(CLIENT_ID);
   });
+
+  it("renders the Google signup page without redirecting to login", async () => {
+    const app = makeEnabledApp(tokenInfoFetch(validTokenInfo()));
+    const res = await app.request("/signup");
+
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain("<title>회원가입 | Agent Clinic</title>");
+    expect(html).toContain("구글 계정으로 회원가입합니다");
+    expect(html).toContain("비밀번호를 새로 만들지 않으며");
+    expect(html).toContain("처음 로그인하면 자동으로 회원가입됩니다.");
+    expect(html).toContain("accounts.google.com/gsi/client");
+    expect(html).toContain(CLIENT_ID);
+  });
 });
 
 describe("enabled login flow", () => {
@@ -432,6 +446,7 @@ describe("disabled login (local mode)", () => {
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain('<a href="/login">로그인</a>');
+    expect(html).toContain('<a href="/signup">회원가입</a>');
   });
 
   it("shows a 503 guidance page on /login", async () => {
@@ -462,6 +477,14 @@ describe("disabled login (local mode)", () => {
   it("shows a 503 guidance page on /account", async () => {
     const app = makeDisabledApp();
     const res = await app.request("/account");
+
+    expect(res.status).toBe(503);
+    await expect(res.text()).resolves.toContain("GOOGLE_CLIENT_ID");
+  });
+
+  it("shows a 503 guidance page on /signup", async () => {
+    const app = makeDisabledApp();
+    const res = await app.request("/signup");
 
     expect(res.status).toBe(503);
     await expect(res.text()).resolves.toContain("GOOGLE_CLIENT_ID");

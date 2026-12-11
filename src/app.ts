@@ -55,6 +55,7 @@ export function createApp(db: DatabaseSync, auth: AuthConfig = {}): Hono {
     const path = c.req.path;
     if (
       path === "/login" ||
+      path === "/signup" ||
       path.startsWith("/auth/") ||
       path === "/pico.min.css" ||
       path === "/style.css"
