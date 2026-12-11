@@ -125,3 +125,37 @@ describe("GET /pico.min.css", () => {
     await expect(res.text()).resolves.toContain("--pico-");
   });
 });
+
+describe("공통 레이아웃 푸터", () => {
+  it("renders the footer on the home page", async () => {
+    const res = await app.request("/");
+
+    expect(res.status).toBe(200);
+    await expect(res.text()).resolves.toContain(
+      "<footer><p>Agent Clinic — AI 에이전트를 위한 진료 기록장</p></footer>",
+    );
+  });
+});
+
+describe("없는 경로 (404)", () => {
+  it("returns the HTML 404 page for an unknown page path", async () => {
+    const res = await app.request("/no-such-page");
+
+    expect(res.status).toBe(404);
+    expect(res.headers.get("content-type")).toContain("text/html");
+
+    const html = await res.text();
+    expect(html).toContain("<title>404 | Agent Clinic</title>");
+    expect(html).toContain("페이지를 찾을 수 없습니다.");
+    expect(html).toContain('<a href="/">홈으로 돌아가기</a>');
+    expect(html).toContain("AI 에이전트를 위한 진료 기록장");
+  });
+
+  it("returns the HTML 404 page for an unknown API path", async () => {
+    const res = await app.request("/api/unknown");
+
+    expect(res.status).toBe(404);
+    expect(res.headers.get("content-type")).toContain("text/html");
+    await expect(res.text()).resolves.toContain("페이지를 찾을 수 없습니다.");
+  });
+});

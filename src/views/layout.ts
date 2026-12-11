@@ -16,6 +16,7 @@ export function layout({ title, body }: LayoutOptions): string {
     <main class="container">
 ${body}
     </main>
+    <footer><p>Agent Clinic — AI 에이전트를 위한 진료 기록장</p></footer>
   </body>
 </html>`;
 }
