@@ -1,16 +1,24 @@
 import type { DatabaseSync } from "node:sqlite";
 import { Hono } from "hono";
 import { listPatients } from "../db.ts";
+import type { SymptomId } from "../symptoms.ts";
 
 export const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 
 export type PatientSeverity = (typeof SEVERITIES)[number];
 
+export const SEVERITY_LABELS: Record<PatientSeverity, string> = {
+  critical: "심각",
+  high: "높음",
+  medium: "보통",
+  low: "낮음",
+};
+
 export type Patient = {
   id: number;
   name: string;
   model: string;
-  symptom: string;
+  symptom: SymptomId;
   severity: PatientSeverity;
   createdAt: string;
 };

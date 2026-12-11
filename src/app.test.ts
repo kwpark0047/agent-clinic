@@ -1,10 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 import { initDatabase, insertPatient } from "./db.ts";
 import { filterPatientsBySeverity, type Patient } from "./routes/patients.ts";
 
-const db = initDatabase(":memory:");
-const app = createApp(db);
+let db: ReturnType<typeof initDatabase>;
+let app: ReturnType<typeof createApp>;
+
+beforeEach(() => {
+  db = initDatabase(":memory:");
+  app = createApp(db);
+});
 
 const patients: Patient[] = [
   {
@@ -136,7 +141,7 @@ describe("공통 레이아웃 푸터", () => {
 
     expect(res.status).toBe(200);
     await expect(res.text()).resolves.toContain(
-      "<footer><p>Agent Clinic — AI 에이전트를 위한 진료 기록장</p></footer>",
+      '<footer class="container site-footer"><p>Agent Clinic — AI 에이전트를 위한 진료 기록장</p></footer>',
     );
   });
 });
