@@ -8,18 +8,21 @@
 - [ ] `README.md`에 실행 방법 추가
 - 완료 기준: `git status`에 불필요한 파일이 보이지 않는다.
 
-## Phase 1. Hello Clinic
+## Phase 1. Hello Clinic (Pico CSS + 환자 API)
 - [ ] `package.json` 생성 (`type: module`, `engines.node >= 24`)
 - [ ] Hono + `@hono/node-server` 설치
-- [ ] `GET /` → `Agent Clinic` 텍스트 또는 최소 HTML 응답
-- [ ] `npm run dev`로 서버 실행
-- 완료 기준: 브라우저에서 `/`가 200으로 열린다.
-
-## Phase 2. 공통 레이아웃과 Pico CSS
 - [ ] `public/pico.min.css` 로컬 저장 및 정적 서빙
-- [ ] 공통 레이아웃 템플릿(헤더/본문/푸터) 분리
-- [ ] 네비게이션 링크(환자 목록, 신규 접수) 추가
-- 완료 기준: 모든 페이지가 동일 레이아웃과 스타일로 보인다.
+- [ ] 공통 레이아웃(`src/views/layout.ts`)과 홈 화면 `GET /`
+- [ ] `GET /api/patients` → `{ success: true, data: { patients: [] } }`
+- [ ] `npm run dev`로 서버 실행
+- 완료 기준: `/`가 200으로 열리고 Pico 스타일이 적용되며,
+  `/api/patients`가 200과 빈 목록 JSON을 반환한다.
+
+## Phase 2. 레이아웃 확장과 404
+- [ ] 공통 레이아웃에 푸터·페이지 타이틀 확장
+- [ ] 없는 경로에 대한 HTML 404 페이지
+- [ ] 네비게이션 링크는 대상 페이지가 생기는 Phase 5·6에서 추가
+- 완료 기준: 모든 페이지가 같은 레이아웃을 쓰고, 없는 경로는 404 HTML을 반환한다.
 
 ## Phase 3. DB 연결
 - [ ] `src/db.ts`에서 `node:sqlite` `DatabaseSync` 초기화 (`data/clinic.db`)

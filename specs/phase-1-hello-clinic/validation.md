@@ -1,0 +1,133 @@
+# Phase 1 검증 — Hello Clinic
+
+완료 기준(DoD). 아래 항목을 실제로 실행하고 결과를 기록한다.
+모든 필수 항목이 통과해야 Phase 1을 완료로 본다.
+
+## A. 환경·정적 검사
+
+- [ ] **A1. Node 버전**
+  ```sh
+  node -v
+  ```
+  기대: `v24` 이상. 미만이면 Phase 1 진행 불가.
+
+- [ ] **A2. 타입 검사**
+  ```sh
+  npm run typecheck
+  ```
+  기대: exit code 0, 에러 0건. (경고가 있어도 에러가 없어야 한다)
+
+- [ ] **A3. 의존성 무결성**
+  ```sh
+  npm ls hono @hono/node-server typescript
+  ```
+  기대: `missing`/`invalid` 없이 버전 출력.
+
+- [ ] **A4. git 추적 제외 확인**
+  ```sh
+  git status --porcelain
+  ```
+  기대: `node_modules/`, `data/`, `*.log`가 보이지 않는다.
+
+- [ ] **A5. CDN 미사용 확인**
+  ```sh
+  grep -RIn "cdn\|unpkg\|jsdelivr" src public/pico.min.css || echo "no cdn reference"
+  grep -n "pico.min.css" src/views/layout.ts
+  ```
+  기대: CSS/HTML에서 외부 CDN URL이 없고, 로컬 `/pico.min.css`만 참조한다.
+
+## B. 서버 기동
+
+- [ ] **B1. 개발 서버 실행**
+  ```sh
+  npm run dev
+  ```
+  기대: 오류 없이 기동, 접속 URL 로그 출력, 프로세스가 유지된다.
+
+- [ ] **B2. 정적 자산**
+  ```sh
+  curl -s -o /dev/null -w "%{http_code} %{content_type}\n" http://localhost:3000/pico.min.css
+  ```
+  기대: `200 text/css; charset=UTF-8` (또는 `text/css`).
+
+- [ ] **B3. 홈 화면 상태 코드**
+  ```sh
+  curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3000/
+  ```
+  기대: `200`.
+
+- [ ] **B4. 홈 화면 내용**
+  ```sh
+  curl -s http://localhost:3000/ | grep -E "Agent Clinic|/pico.min.css|아직 등록된 환자가 없습니다"
+  ```
+  기대: 세 패턴 모두 출력.
+
+- [ ] **B5. 홈 화면 메타**
+  ```sh
+  curl -s http://localhost:3000/ | grep -E '<html lang="ko">|<meta charset="utf-8">|<title>Agent Clinic</title>'
+  ```
+  기대: 세 패턴 모두 출력.
+
+## C. API
+
+- [ ] **C1. 상태 코드와 Content-Type**
+  ```sh
+  curl -s -o /dev/null -w "%{http_code} %{content_type}\n" http://localhost:3000/api/patients
+  ```
+  기대: `200 application/json; charset=UTF-8`.
+
+- [ ] **C2. 응답 본문 정확성**
+  ```sh
+  curl -s http://localhost:3000/api/patients
+  ```
+  기대:
+  ```json
+  {"success":true,"data":{"patients":[]}}
+  ```
+
+- [ ] **C3. JSON 구조 기계 검증** (jq 사용 가능 시)
+  ```sh
+  curl -s http://localhost:3000/api/patients \
+    | jq -e '.success == true and (.data.patients | type == "array") and (.data.patients | length == 0)'
+  ```
+  기대: `true` 출력, exit code 0.
+
+- [ ] **C4. 재시작 후 동일 응답**
+  ```sh
+  # 서버 중지 후 재기동
+  npm run dev
+  curl -s http://localhost:3000/api/patients
+  ```
+  기대: C2와 동일한 JSON.
+
+## D. 브라우저 수동 확인
+
+- [ ] **D1.** `http://localhost:3000/` 접속 시 200과 홈 화면이 표시된다.
+- [ ] **D2.** Pico CSS가 적용되어 제목·본문·섹션 여백과 타이포그래피가 기본
+  브라우저 스타일과 다르다.
+- [ ] **D3.** 개발자 도구 Console에 스타일/스크립트 오류가 없다.
+- [ ] **D4.** 창 폭을 좁혀도 가로 스크롤 없이 본문이 읽힌다.
+
+## E. 문서·이력
+
+- [ ] **E1.** README만 보고 `npm install` → `npm run dev` → URL 확인이 가능하다.
+- [ ] **E2.** `specs/roadmap.md`의 Phase 1 항목이 실제 구현과 일치한다.
+- [ ] **E3.** 커밋 메시지가 Conventional Commits 형식을 따른다.
+- [ ] **E4.** 변경 파일이 `specs/phase-1-hello-clinic/requirements.md`,
+  `plan.md`, `validation.md` 및 구현 파일 범위를 벗어나지 않는다.
+
+## 실패 시 처리
+
+| 증상 | 확인 |
+| --- | --- |
+| `npm run typecheck` 실패 | `tsconfig.json`의 `module`/`moduleResolution`, `.ts` 확장자 임포트 여부 |
+| Node가 `.ts`를 실행하지 못함 | Node 버전 24 이상인지, `enum`/`namespace` 사용 여부 |
+| `/pico.min.css` 404 | `public/` 경로와 `serveStatic({ root: "./public" })` 설정 |
+| API가 HTML 반환 | 라우트 등록 순서(`app.route`)와 `c.json` 사용 여부 |
+| 한글 깨짐 | `Content-Type` charset과 `meta charset="utf-8"` |
+
+## 완료 선언 조건
+
+A~E의 필수 항목이 모두 체크되고, `typecheck` 에러 0건과
+`/`·`/pico.min.css`·`/api/patients` 세 엔드포인트의 200 응답이 확인되어야 한다.
+확인하지 못한 항목이 있으면 완료로 보고하지 않고 미해결로 남긴다.
