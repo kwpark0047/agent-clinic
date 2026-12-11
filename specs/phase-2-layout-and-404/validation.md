@@ -74,15 +74,15 @@
 
 ## D. 브라우저 수동 확인
 
-- [ ] **D1.** `http://localhost:3000/no-such-page` 접속 시 404 페이지가
+- [x] **D1.** `http://localhost:3000/no-such-page` 접속 시 404 페이지가
   레이아웃(푸터 포함)과 함께 표시된다.
-- [ ] **D2.** 홈 화면 아래에 푸터가 표시되고 Pico 스타일이 깨지지 않았다.
-- [ ] **D3.** 개발자 도구 Console에 스타일/스크립트 오류가 없다.
-- [ ] **D4.** 404 페이지에서 홈 링크를 누르면 `/`로 이동한다.
+- [x] **D2.** 홈 화면 아래에 푸터가 표시되고 Pico 스타일이 깨지지 않았다.
+- [x] **D3.** 개발자 도구 Console에 스타일/스크립트 오류가 없다.
+- [x] **D4.** 404 페이지에서 홈 링크를 누르면 `/`로 이동한다.
 
 ## E. 문서·이력
 
-- [ ] **E1.** `specs/roadmap.md`의 Phase 2 항목이 실제 구현과 일치한다.
+- [x] **E1.** `specs/roadmap.md`의 Phase 2 항목이 실제 구현과 일치한다.
 - [x] **E2.** 커밋 메시지가 Conventional Commits 형식을 따른다.
 - [x] **E3.** 변경 파일이 `specs/phase-2-layout-and-404/` 및
   `src/views/layout.ts`, `src/views/not-found.ts`, `src/app.ts`,
@@ -136,13 +136,12 @@ A~C, E, F의 필수 항목과 D의 사용자 브라우저 확인이 모두 체�
 | C2 | 통과 | 타이틀·안내 문구·홈 링크 패턴 출력 |
 | C3 | 통과 | `404API 404 text/html; charset=UTF-8` |
 | C4 | 통과 | `{"success":true,"data":{"patients":[]}}`, `SEV400 400` |
-| D1~D4 | 미확인 | 사용자 브라우저 확인 대기 (http://localhost:3100/no-such-page) |
-| E1 | 미확인 | D 확인 후 roadmap Phase 2 완료 표시 시 체크 |
+| D1~D4 | 통과 | 사용자 브라우저 확인 완료 (404 페이지·푸터·홈 링크·콘솔) |
+| E1 | 통과 | roadmap Phase 2 체크 및 완료 상태 반영 (본 커밋) |
 | E2 | 통과 | `feat:`, `docs:` Conventional Commits |
 | E3 | 통과 | 변경 파일은 Phase 2 구현·문서 범위에 한정 |
 | F1 | 통과 | `npm test` → 1 file, 13 tests passed, exit 0 |
 | F2 | 통과 | 홈 푸터 포함 테스트 |
 | F3 | 통과 | 404 페이지·API 경로 HTML 404 테스트 2건 |
 
-기계 검증(A~C, E2·E3, F)은 모두 통과했다. D1~D4와 E1은 사용자 브라우저
-확인이 남아 있어 Phase 2 완료 선언은 보류한다.
+A~F의 필수 항목이 모두 통과해 Phase 2 완료 조건을 충족한다.
