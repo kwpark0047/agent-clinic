@@ -1,0 +1,9 @@
+import { layout } from "./layout.ts";
+
+export function serverErrorPage(): string {
+  const body = `      <h1>500</h1>
+      <p>서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.</p>
+      <p><a href="/">홈으로 돌아가기</a></p>`;
+
+  return layout({ title: "500 | Agent Clinic", body });
+}
