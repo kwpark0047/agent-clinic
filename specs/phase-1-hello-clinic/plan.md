@@ -121,10 +121,47 @@ curl -s http://localhost:3000/api/patients
 
 **완료 조건:** `validation.md`의 모든 필수 항목이 통과한다.
 
+## Step 9. 심각도 필터 API 확장 (추가 요구사항)
+
+- [ ] `src/routes/patients.ts`에 `SEVERITIES` 상수와 `PatientSeverity` 타입 추가
+  - `const SEVERITIES = ["critical", "high", "medium", "low"] as const`
+  - `type PatientSeverity = (typeof SEVERITIES)[number]`
+  - `Patient` 타입에 `severity: PatientSeverity` 필드 추가
+- [ ] `patientsRoute.get("/")` 핸들러에서 `c.req.query("severity")` 처리
+  - 생략 또는 빈 문자열 → 전체 목록
+  - 허용 값 → `patient.severity === severity`인 환자만 반환
+  - 허용하지 않는 값 → 400
+    `{ success:false, error:{ code:"INVALID_SEVERITY", message:"..." } }`
+- [ ] 필터 로직을 순수 함수 `filterPatientsBySeverity(patients, severity)`로 분리
+  - Phase 1의 빈 배열뿐 아니라 fixture로도 검증할 수 있게 한다.
+- [ ] Vitest 테스트 추가 (`src/routes/patients.test.ts` 또는 `src/app.test.ts`)
+  - severity 생략/빈 값 → 전체 fixture
+  - `critical`/`low` → 일치하는 환자만
+  - 일치 없음 → 빈 배열
+  - 허용하지 않는 값 → 400 + `INVALID_SEVERITY`
+  - `?severity=Critical` → 400
+
+**검증**
+
+```sh
+curl -s "http://localhost:3000/api/patients?severity=critical"
+# {"success":true,"data":{"patients":[]}}
+
+curl -s -o /dev/null -w "%{http_code}\n" \
+  "http://localhost:3000/api/patients?severity=unknown"
+# 400
+
+npm test
+npm run typecheck
+```
+
+**완료 조건:** `validation.md`의 C5~C8과 F4가 통과하고, 유효/빈 값/허용하지 않는
+값의 세 경로가 모두 명세대로 동작한다.
+
 ## 작업 순서 요약
 
 ```
-Step 1 → Step 2 → Step 3 → Step 4 → Step 5 → Step 6 → Step 7 → Step 8
+Step 1 → Step 2 → Step 3 → Step 4 → Step 5 → Step 6 → Step 7 → Step 8 → Step 9
 ```
 
 Step 2(의존성)와 Step 3(Pico 자산)은 서로 독립적이지만, Step 4가 둘 다 필요하므로
@@ -141,7 +178,8 @@ Step 2(의존성)와 Step 3(Pico 자산)은 서로 독립적이지만, Step 4가
 - [x] Step 6. 환자 목록 API
 - [x] Step 7. README와 로드맵 갱신
 - [x] Step 8. 최종 수동 검증 — A~F 전체 통과, 커밋 완료.
+- [ ] Step 9. 심각도 필터 API 확장 — 명세 확정, 구현 대기
 
 검증 결과는 [validation.md](validation.md)의 `실행 결과` 표와 대조했다.
-브라우저 확인(D1~D4)과 Vitest 단위 테스트(F1~F3)까지 완료되어 Phase 1을 완료로
-선언한다.
+브라우저 확인(D1~D4)과 Vitest 단위 테스트(F1~F3)까지 완료했다. 추가 요구사항인
+Step 9(C5~C8, F4)가 남아 있으므로 Phase 1 완료 선언은 Step 9 완료 후로 보류한다.

@@ -100,6 +100,37 @@
   ```
   기대: C2와 동일한 JSON.
 
+- [ ] **C5. 유효한 심각도 필터**
+  ```sh
+  curl -s -o /dev/null -w "%{http_code} %{content_type}\n" \
+    "http://localhost:3000/api/patients?severity=critical"
+  curl -s "http://localhost:3000/api/patients?severity=critical"
+  ```
+  기대: `200 application/json`,
+  `{"success":true,"data":{"patients":[]}}`. (Phase 1은 데이터가 없어 빈 배열)
+
+- [ ] **C6. 심각도 생략·빈 값**
+  ```sh
+  curl -s "http://localhost:3000/api/patients?severity="
+  ```
+  기대: C2와 동일한 전체 목록 응답. 빈 값은 생략으로 간주한다.
+
+- [ ] **C7. 허용하지 않는 심각도**
+  ```sh
+  curl -s -o /dev/null -w "%{http_code} %{content_type}\n" \
+    "http://localhost:3000/api/patients?severity=unknown"
+  curl -s "http://localhost:3000/api/patients?severity=unknown"
+  ```
+  기대: `400 application/json`, `success:false`,
+  `error.code: "INVALID_SEVERITY"`.
+
+- [ ] **C8. 대소문자 구분**
+  ```sh
+  curl -s -o /dev/null -w "%{http_code}\n" \
+    "http://localhost:3000/api/patients?severity=Critical"
+  ```
+  기대: `400` (허용 값은 소문자만).
+
 ## D. 브라우저 수동 확인
 
 - [x] **D1.** `http://localhost:3000/` 접속 시 200과 홈 화면이 표시된다.
@@ -134,6 +165,15 @@
   `GET /`와 `GET /pico.min.css`의 상태 코드, Content-Type, 핵심 문구와
   `/pico.min.css` 로컬 참조를 검증하는 테스트가 존재한다.
 
+- [ ] **F4. 심각도 필터 단위 테스트**
+  severity가 다른 환자 fixture를 사용해 다음을 검증한다.
+  - `critical` 필터는 critical 환자만 반환
+  - `low` 필터는 low 환자만 반환
+  - 일치하는 환자가 없으면 빈 배열
+  - severity 생략/빈 문자열은 전체 fixture 반환
+  - 허용하지 않는 값은 400 + `INVALID_SEVERITY`
+  - `Critical`처럼 대소문자가 다르면 400
+
 ## 실패 시 처리
 
 | 증상 | 확인 |
@@ -142,12 +182,14 @@
 | Node가 `.ts`를 실행하지 못함 | Node 버전 24 이상인지, `enum`/`namespace` 사용 여부 |
 | `/pico.min.css` 404 | `public/` 경로와 `serveStatic({ root: "./public" })` 설정 |
 | API가 HTML 반환 | 라우트 등록 순서(`app.route`)와 `c.json` 사용 여부 |
+| `severity` 필터가 400 | 허용 값 상수(`SEVERITIES`)와 대소문자 확인 |
 | 한글 깨짐 | `Content-Type` charset과 `meta charset="utf-8"` |
 
 ## 완료 선언 조건
 
 A~F의 필수 항목이 모두 체크되고, `typecheck` 에러 0건과
-`/`·`/pico.min.css`·`/api/patients` 세 엔드포인트의 200 응답이 확인되어야 한다.
+`/`·`/pico.min.css`·`/api/patients`(severity 필터 포함) 세 엔드포인트의 200 응답이
+확인되어야 한다. C5~C8과 F4도 포함한다.
 확인하지 못한 항목이 있으면 완료로 보고하지 않고 미해결로 남긴다.
 
 ## 실행 결과 (2026-12-11)
@@ -180,4 +222,10 @@ A~F의 필수 항목이 모두 체크되고, `typecheck` 에러 0건과
 | F2 | 통과 | `GET /api/patients` 상태·Content-Type·본문 계약 테스트 |
 | F3 | 통과 | 홈 화면과 `/pico.min.css` 로컬 자산 테스트 |
 
-A~F의 필수 항목이 모두 통과해 Phase 1 완료 조건을 충족한다.
+### 추가 요구사항 (심각도 필터)
+
+C5~C8과 F4는 Step 9 구현 후 실행한다. 현재는 requirements/plan/validation 명세만
+확정된 상태이며, 위 A~F 결과는 추가 요구사항 반영 전의 기록이다.
+
+기존 A~F는 통과했지만, 추가된 C5~C8·F4가 남아 있어 Phase 1 완료 선언은 Step 9
+이후로 보류한다.
