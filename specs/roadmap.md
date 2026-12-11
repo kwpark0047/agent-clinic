@@ -125,10 +125,12 @@
 - **상태: 완료 (2026-12-11)** — 전체 흐름 시나리오(`src/flow.test.ts`)와 테스트 격리(`beforeEach`) 포함.
 
 ## Phase 11. MVP 마무리
-- [ ] README에 기능/스크린 흐름/실행 방법 정리
-- [ ] 재시작 후 데이터 유지 수동 확인
-- [ ] `npm run dev` 클린 실행 확인
+- [x] README에 기능/스크린 흐름/실행 방법 정리
+- [x] 재시작 후 데이터 유지 수동 확인
+- [x] `npm run dev` 클린 실행 확인
 - 완료 기준: mission.md의 성공 기준 4개를 모두 만족한다.
+- 검증: `specs/phase-11-mvp/validation.md`의 A~E 전체 통과.
+- **상태: 완료 (2026-12-11)** — mission 성공 기준 4개 대조 완료. 구글 로그인 실검증(D1)은 실제 Client ID 필요로 Phase 12에 보류 기록.
 
 ## Phase 12. 구글 로그인
 - [x] SSOT 개정: non-goals의 로그인 금지 해제 기록, tech-stack 인증 허용 범위·환경변수 기록, mission 예외 명시
