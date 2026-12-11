@@ -3,6 +3,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { createPatientsRoute } from "./routes/patients.ts";
 import { createPagesRoute } from "./routes/pages.ts";
+import { listPatients } from "./db.ts";
 import { homePage } from "./views/home.ts";
 import { notFoundPage } from "./views/not-found.ts";
 
@@ -11,7 +12,7 @@ export function createApp(db: DatabaseSync): Hono {
 
   app.use("/*", serveStatic({ root: "./public" }));
 
-  app.get("/", (c) => c.html(homePage()));
+  app.get("/", (c) => c.html(homePage(listPatients(db))));
 
   app.route("/", createPagesRoute(db));
   app.route("/api/patients", createPatientsRoute(db));

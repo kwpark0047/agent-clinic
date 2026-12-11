@@ -134,3 +134,54 @@ describe("escapeHtml", () => {
     );
   });
 });
+
+describe("GET / patient list", () => {
+  it("shows the empty state and intake link when there are no patients", async () => {
+    const { app } = makeApp();
+
+    const res = await app.request("/");
+
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain("아직 등록된 환자가 없습니다.");
+    expect(html).toContain('href="/patients/new"');
+    expect(html).toContain('href="/"');
+  });
+
+  it("lists an accepted patient with symptom, severity, date, and detail link", async () => {
+    const { app } = makeApp();
+    await postForm(app, {
+      name: "listed-agent",
+      model: "model-a",
+      symptom: "context-rot",
+      severity: "high",
+    });
+
+    const res = await app.request("/");
+
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('href="/patients/1"');
+    expect(html).toContain("listed-agent");
+    expect(html).toContain("model-a");
+    expect(html).toContain("컨텍스트 부패");
+    expect(html).toContain("높음");
+    expect(html).toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect(html).not.toContain("아직 등록된 환자가 없습니다.");
+  });
+
+  it("escapes patient names in the list", async () => {
+    const { app } = makeApp();
+    await postForm(app, {
+      name: "<script>alert(1)</script>",
+      model: "model-a",
+      symptom: "hallucination",
+      severity: "low",
+    });
+
+    const html = await (await app.request("/")).text();
+
+    expect(html).not.toContain("<script>alert(1)</script>");
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+  });
+});

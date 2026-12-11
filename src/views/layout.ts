@@ -14,6 +14,10 @@ export function layout({ title, body }: LayoutOptions): string {
   </head>
   <body>
     <main class="container">
+      <nav>
+        <a href="/">홈</a>
+        <a href="/patients/new">환자 접수</a>
+      </nav>
 ${body}
     </main>
     <footer><p>Agent Clinic — AI 에이전트를 위한 진료 기록장</p></footer>
