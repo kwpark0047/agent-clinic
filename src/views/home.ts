@@ -3,7 +3,7 @@ import { getSymptom } from "../symptoms.ts";
 import { escapeHtml } from "./escape.ts";
 import { layout } from "./layout.ts";
 
-export function homePage(patients: readonly Patient[]): string {
+export function homePage(patients: readonly Patient[], userEmail?: string): string {
   const listHtml =
     patients.length === 0
       ? `        <article>
@@ -41,5 +41,5 @@ ${patients
 ${listHtml}
       </section>`;
 
-  return layout({ title: "Agent Clinic", body });
+  return layout({ title: "Agent Clinic", body, userEmail });
 }

@@ -13,9 +13,10 @@ export type IntakeFormValues = {
 type IntakeFormOptions = {
   error?: string;
   values?: IntakeFormValues;
+  userEmail?: string;
 };
 
-export function intakeFormPage({ error, values }: IntakeFormOptions = {}): string {
+export function intakeFormPage({ error, values, userEmail }: IntakeFormOptions = {}): string {
   const symptomOptions = SYMPTOMS.map((symptom) => {
     const selected = values?.symptom === symptom.id ? " selected" : "";
     return `          <option value="${escapeHtml(symptom.id)}"${selected}>${escapeHtml(symptom.name)}</option>`;
@@ -82,5 +83,5 @@ ${severityOptions}
 
       <p><a href="/">목록으로 돌아가기</a></p>`;
 
-  return layout({ title: "환자 접수 | Agent Clinic", body });
+  return layout({ title: "환자 접수 | Agent Clinic", body, userEmail });
 }

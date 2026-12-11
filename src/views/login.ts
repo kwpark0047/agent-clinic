@@ -1,0 +1,61 @@
+import { layout } from "./layout.ts";
+
+/**
+ * 로그인 화면. Client ID가 있으면 Google 버튼을, 없으면 설정 안내를 보인다.
+ * GIS 스크립트는 이 페이지에서만 외부 로드한다 (tech-stack 예외 기록 참조).
+ */
+export function loginPage(clientId: string | undefined, userEmail?: string): string {
+  const content =
+    clientId === undefined
+      ? `      <article>
+        <h1>구글 로그인이 설정되지 않았습니다</h1>
+        <p>구글 로그인을 켜려면 서버 환경변수를 설정한 뒤 다시 실행해 주세요.</p>
+        <ul>
+          <li><code>GOOGLE_CLIENT_ID</code>: Google Cloud Console의 OAuth 클라이언트 ID</li>
+          <li><code>SESSION_SECRET</code>: 세션 쿠키 서명 키 (서버 기동 시 필수)</li>
+        </ul>
+        <p>설정 예시는 <code>.env.example</code>을 참고하세요. 설정하지 않으면 앱은 기존 로컬 모드로 동작합니다.</p>
+      </article>`
+      : `      <article>
+        <h1>로그인</h1>
+        <p>구글 계정으로 로그인하면 환자 접수부터 처방 기록까지 이용할 수 있습니다.</p>
+        <div id="google-signin"></div>
+      </article>
+      <script src="https://accounts.google.com/gsi/client" async defer></script>
+      <script>
+window.addEventListener("load", function () {
+  google.accounts.id.initialize({
+    client_id: ${JSON.stringify(clientId)},
+    callback: function (response) {
+      fetch("/auth/google", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ credential: response.credential }),
+      })
+        .then(function (res) {
+          window.location.href = res.ok ? "/" : "/login";
+        })
+        .catch(function () {
+          window.location.href = "/login";
+        });
+    },
+  });
+  google.accounts.id.renderButton(document.getElementById("google-signin"), {
+    theme: "outline",
+    size: "large",
+    shape: "pill",
+    text: "signin_with",
+  });
+});
+</script>`;
+
+  const body = `      <section>
+${content}
+      </section>`;
+
+  return layout({
+    title: "로그인 | Agent Clinic",
+    body,
+    userEmail,
+  });
+}

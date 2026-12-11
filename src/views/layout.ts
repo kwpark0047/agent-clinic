@@ -1,9 +1,17 @@
+import { escapeHtml } from "./escape.ts";
+
 type LayoutOptions = {
   title: string;
   body: string;
+  userEmail?: string;
 };
 
-export function layout({ title, body }: LayoutOptions): string {
+export function layout({ title, body, userEmail }: LayoutOptions): string {
+  const authHtml =
+    userEmail === undefined
+      ? `<li><a href="/login">로그인</a></li>`
+      : `<li><span class="nav-user">${escapeHtml(userEmail)}</span></li><li><form class="logout-form" method="post" action="/auth/logout"><button type="submit">로그아웃</button></form></li>`;
+
   return `<!doctype html>
 <html lang="ko">
   <head>
@@ -22,6 +30,7 @@ export function layout({ title, body }: LayoutOptions): string {
         <ul>
           <li><a href="/">홈</a></li>
           <li><a href="/patients/new">환자 접수</a></li>
+          ${authHtml}
         </ul>
       </nav>
     </header>

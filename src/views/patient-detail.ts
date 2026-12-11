@@ -8,6 +8,7 @@ export type PatientDetailOptions = {
   prescriptions?: readonly Prescription[];
   error?: string;
   content?: string;
+  userEmail?: string;
 };
 
 export function patientDetailPage(
@@ -72,5 +73,6 @@ ${historyHtml}
   return layout({
     title: `${escapeHtml(patient.name)} | Agent Clinic`,
     body,
+    userEmail: options.userEmail,
   });
 }
