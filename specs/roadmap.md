@@ -50,8 +50,8 @@
 - [x] `npm run dev`로 서버 실행
 - 완료 기준: `/`가 200으로 열리고 Pico 스타일이 적용되며,
   `/api/patients`가 200과 빈 목록 JSON을 반환한다.
-- 검증: `specs/phase-1-hello-clinic/validation.md`의 A~C 통과.
-  D(브라우저 육안 확인)는 Chrome/Chromium이 없는 환경이라 미확인.
+- 검증: `specs/phase-1-hello-clinic/validation.md`의 A~E 전체 통과.
+- **상태: 완료 (2026-12-11)** — D1~D4는 사용자 브라우저 확인 완료.
 
 ## Phase 2. 레이아웃 확장과 404
 - [ ] 공통 레이아웃에 푸터·페이지 타이틀 확장
