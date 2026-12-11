@@ -209,6 +209,11 @@ describe("signup", () => {
     const html = await account.text();
     expect(html).toContain(EMAIL);
     expect(html).toContain("가입일");
+    expect(html).toContain('class="account-withdrawal"');
+    expect(html).toContain("<summary>회원 탈퇴</summary>");
+
+    const css = await app.request("/style.css");
+    await expect(css.text()).resolves.toContain(".account-withdrawal");
 
     const row = getUserByEmail(db, EMAIL);
     expect(row?.passwordHash).not.toBeNull();
@@ -345,9 +350,9 @@ describe("account deletion", () => {
       cookie,
     );
     expect(wrong.status).toBe(400);
-    await expect(wrong.text()).resolves.toContain(
-      "비밀번호가 올바르지 않습니다.",
-    );
+    const wrongHtml = await wrong.text();
+    expect(wrongHtml).toContain("비밀번호가 올바르지 않습니다.");
+    expect(wrongHtml).toContain('class="account-withdrawal" open');
     expect(getUserByEmail(db, EMAIL)).toBeDefined();
 
     const deleted = await postForm(

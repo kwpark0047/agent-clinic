@@ -22,8 +22,8 @@ export function accountPage(account: DbUser, user?: LayoutUser, error?: string):
           <dt>마지막 로그인</dt>
           <dd><time datetime="${escapeHtml(account.lastLoginAt)}">${dateLabel(account.lastLoginAt)}</time></dd>
         </dl>
-        <article>
-          <h2>회원 탈퇴</h2>
+        <details class="account-withdrawal"${error !== undefined ? " open" : ""}>
+          <summary>회원 탈퇴</summary>
           <p>탈퇴하면 이 계정 정보가 삭제되고 현재 세션은 즉시 무효가 됩니다. 환자 진료 기록은 계정과 분리되어 그대로 남습니다.</p>
           ${error !== undefined ? `<p role="alert">${escapeHtml(error)}</p>` : ""}
           <form method="post" action="/account/delete">
@@ -31,7 +31,7 @@ export function accountPage(account: DbUser, user?: LayoutUser, error?: string):
             <input id="delete-password" name="password" type="password" required autocomplete="current-password">
             <button type="submit">회원 탈퇴</button>
           </form>
-        </article>
+        </details>
       </section>`;
 
   return layout({ title: "계정 | Agent Clinic", body, user });
